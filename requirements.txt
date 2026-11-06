@@ -1,0 +1,8 @@
+# CUDA 12.8 wheels: install torch and torchvision with --index-url https://download.pytorch.org/whl/cu128
+torch
+torchvision
+opencv-python
+pillow
+numpy
+matplotlib
+pytest

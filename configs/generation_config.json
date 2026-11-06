@@ -1,0 +1,43 @@
+{
+  "road_width_m": 7.0,
+  "dash_length_m": 3.0,
+  "dash_gap_m": 6.0,
+  "lane_offset_m": 1.75,
+  "speeds_kmh": [
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90,
+    100,
+    110,
+    120,
+    130
+  ],
+  "angles_deg": [
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90
+  ],
+  "image_size": 256,
+  "render_samples": 16,
+  "fps": 30,
+  "frames_per_pass": 5,
+  "camera_height_m": 5.0,
+  "camera_lens_mm": null,
+  "lens_fit_speed_kmh": 130,
+  "seed": 42,
+  "phase_envelope_m": 10.0,
+  "fit_box_m": {
+    "length": 4.5,
+    "width": 2.0,
+    "height": 2.2
+  },
+  "fit_margin": 1.1
+}

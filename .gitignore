@@ -1,0 +1,64 @@
+# VSD .gitignore
+# Tracked: code, configs, tests, docs, small metadata (ground_truth.json, metadata.csv,
+# generation_manifest.json, split CSVs, metrics/evaluations, figures).
+# Ignored: anything large or regenerable (3D models, renders, caches, checkpoints, envs).
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# --- Blender ---
+*.blend
+*.blend1
+*.blend2
+*.blend@
+*.blend~
+
+# --- 3D models (large; source cars are copied from D:\JRM-O, normalized ones are regenerable) ---
+assets/models/*.glb
+assets/models/*.gltf
+assets/models/*.bin
+assets/models/*.fbx
+assets/models/*.fbm/
+assets/models/*.obj
+assets/models/*.mtl
+assets/models/*.png
+assets/models/*.jpg
+assets/models/*.jpeg
+assets/models/*.tga
+assets/models/*.tif
+assets/models/*.tiff
+assets/models/*.bmp
+assets/models/*.dds
+assets/models/*.exr
+assets/models/*.hdr
+assets/models/*.webp
+assets/models_normalized/*.glb
+assets/models_normalized/*.tmp.glb
+assets/models_normalized/normalization_report.json
+assets/models_normalized/_checks/canonical_checks.json
+assets/models_normalized/_checks/*.png
+assets/models_normalized/_checks/*.log
+
+# --- Generated dataset: renders and caches ignored, ground truth / metadata tracked ---
+generated_dataset/**/*.png
+generated_dataset/_flow_cache/
+generated_dataset/*.log
+generated_dataset/**/*.tmp
+*_dataset_test/
+*_dataset_test[0-9]/
+
+# --- Training outputs: checkpoints ignored, metrics / evaluations / figures tracked ---
+training_runs/**/*.pt
+
+# --- Editor / OS / local tool settings ---
+.vscode/
+.idea/
+
+Thumbs.db
+Desktop.ini
+.DS_Store

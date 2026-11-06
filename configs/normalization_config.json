@@ -1,0 +1,12 @@
+{
+  "car_length_m": 4.5,
+  "yaw_overrides_deg": {},
+  "z_offset_m": {},
+  "cleanup": {
+    "planar_height_m": 0.02,
+    "planar_area_m2": 0.5,
+    "tiny_extent_m": 0.05,
+    "ground_margin_m": 0.05,
+    "detached_margin_m": 0.05
+  }
+}

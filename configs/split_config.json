@@ -1,0 +1,12 @@
+{
+  "train": [
+    "audi_a7",
+    "bmw_e30",
+    "ferrari_f40",
+    "mercedes_benz_eqs",
+    "tesla_cybertruck",
+    "volkswagen_kombi_1973"
+  ],
+  "val": ["volkswagen_beetle", "porsche_911_carrera_4"],
+  "test": ["volvo_s90", "toyota_land_cruiser_200"]
+}
