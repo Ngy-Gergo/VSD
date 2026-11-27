@@ -14,15 +14,15 @@ from torch import nn
 from conftest import (SPLIT_ROWS, build_pipeline_dataset, fake_manifest, pass_row, sample,
                       train_argv, write_frames, write_csv)
 
-from src.training import dataset as ds
-from src.training import evaluate as evaluation_module
+from src.common.files import file_sha256, save_json
+from src.training import speed_dataset as ds
+from src.evaluation import evaluate as evaluation_module
 from src.training import train as training_module
-from src.training.compare_models import summarize_run
-from src.training.evaluate import checkpoint_sha256, evaluation_suffix, load_model
+from src.evaluation.compare_models import summarize_run
+from src.evaluation.evaluate import evaluation_suffix, load_model
 from src.training.model import build_model, dataset_options
 from src.training.train import (
-    build_loader, build_optimizer, create_run_dir, parse_args, save_checkpoint, save_json,
-    unfreeze_last_stage,
+    build_loader, build_optimizer, create_run_dir, parse_args, save_checkpoint,
 )
 
 
@@ -96,34 +96,21 @@ def test_flow_rejects_single_frame_selection(tmp_path, selection):
         ds.SpeedDataset(path, tmp_path, mode="flow", frame_selection=selection)
 
 
-def test_last_stage_unfreezing_and_parameter_groups():
-    model = build_model("single_frame", pretrained=False)
-    args = SimpleNamespace(lr=1e-3, backbone_lr=1e-5, weight_decay=1e-4,
-                           freeze_backbone=True, unfreeze_last_stage_epoch=2)
+@pytest.mark.parametrize("name", ["resnet18_gru", "r2plus1d_18", "single_frame", "flow_cnn"])
+def test_all_parameters_trainable_in_one_optimizer_group(name):
+    model = build_model(name, pretrained=False, frames_per_pass=3)
+    assert all(p.requires_grad for p in model.parameters())
+    args = SimpleNamespace(lr=3e-4, weight_decay=1e-4)
     optimizer = build_optimizer(model, args)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=3)
-    assert [group["name"] for group in optimizer.param_groups] == ["head", "backbone_last_stage"]
-    assert optimizer.param_groups[1]["lr"] == 0
-    unfreeze_last_stage(model, optimizer, scheduler, args.backbone_lr)
-    assert optimizer.param_groups[1]["lr"] == 1e-5
-    assert scheduler.base_lrs[1] == 1e-5
-    model.train()
-    assert all(parameter.requires_grad for parameter in model.backbone.layer4.parameters())
-    assert not any(parameter.requires_grad for parameter in model.backbone.layer3.parameters())
-    assert not model.backbone.layer4[0].bn1.training
-    head_ids = {id(parameter) for parameter in optimizer.param_groups[0]["params"]}
-    stage_ids = {id(parameter) for parameter in optimizer.param_groups[1]["params"]}
-    assert not head_ids & stage_ids
-    assert stage_ids == {id(parameter) for parameter in model.backbone.layer4.parameters()}
+    assert len(optimizer.param_groups) == 1
+    group = optimizer.param_groups[0]
+    assert group["lr"] == args.lr
+    assert {id(p) for p in group["params"]} == {id(p) for p in model.parameters()}
+    assert len(group["params"]) == len(list(model.parameters()))
 
 
-def test_video_model_shape_and_default_backbone_freezing():
+def test_video_model_output_shape():
     model = build_model("r2plus1d_18", pretrained=False, frames_per_pass=3)
-    model.train()
-    assert not any(p.requires_grad for p in model.backbone.parameters())
-    assert all(not m.training for m in model.backbone.modules()
-               if isinstance(m, nn.modules.batchnorm._BatchNorm))
-    assert all(p.requires_grad for p in model.head.parameters())
     model.eval()
     with torch.inference_mode():
         output = model(torch.zeros(2, 3, 3, 32, 32), torch.zeros(2, 1))
@@ -135,19 +122,10 @@ def test_video_model_shape_and_default_backbone_freezing():
     ("single_frame", {}, (2, 1, 3, 32, 32)),
     ("resnet18_gru", {"frames_per_pass": 3}, (2, 3, 3, 32, 32)),
 ])
-def test_model_freezing_and_checkpoint_round_trip(tmp_path, name, kwargs, shape):
+def test_model_checkpoint_round_trip(tmp_path, name, kwargs, shape):
     torch.manual_seed(3)
     model = build_model(name, pretrained=False, **kwargs)
-    if hasattr(model, "backbone"):
-        model.train()
-        assert not any(p.requires_grad for p in model.backbone.parameters())
-        assert all(not m.training for m in model.backbone.modules()
-                   if isinstance(m, nn.modules.batchnorm._BatchNorm))
-        assert all(p.requires_grad for p in model.head.parameters())
-        if name == "resnet18_gru":
-            assert all(p.requires_grad for p in model.gru.parameters())
-    args = SimpleNamespace(lr=1e-3, backbone_lr=1e-5, weight_decay=1e-4,
-                           freeze_backbone=False, unfreeze_last_stage_epoch=None)
+    args = SimpleNamespace(lr=1e-3, weight_decay=1e-4)
     optimizer = build_optimizer(model, args)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=2)
     scaler = torch.amp.GradScaler("cuda", enabled=False)
@@ -327,7 +305,7 @@ def test_checkpoint_output_names_and_hash(tmp_path):
     assert evaluation_suffix("test", Path("last_model.pt")) == "test_last_model"
     path = tmp_path / "checkpoint.pt"
     path.write_bytes(b"abc")
-    assert checkpoint_sha256(path) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert file_sha256(path) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
 
 class TinyModel(nn.Module):

@@ -10,6 +10,7 @@ SUPPORTED_MODELS = ("resnet18_gru", "r2plus1d_18", "flow_cnn", "single_frame")
 
 
 def dataset_options(name, frame_selection=None):
+    """Return the SpeedDataset mode/normalization/frame selection a model needs."""
     if name not in SUPPORTED_MODELS:
         raise ValueError(f"Unsupported model: {name}")
     if frame_selection is None:
@@ -25,8 +26,14 @@ def dataset_options(name, frame_selection=None):
 
 
 def regression_head(features):
+    """MLP from ``features`` plus the angle to one normalized speed."""
     return nn.Sequential(nn.Linear(features + 1, 128), nn.ReLU(),
                          nn.Dropout(0.2), nn.Linear(128, 1))
+
+
+def predict_speed(head, features, angle):
+    """Append the angle to each feature vector and regress one speed per sample."""
+    return head(torch.cat((features, angle.reshape(-1, 1)), dim=1)).squeeze(-1)
 
 
 class GlobalAveragePool(nn.Module):
@@ -37,32 +44,30 @@ class GlobalAveragePool(nn.Module):
 
 
 def load_backbone(factory, weights, pretrained):
+    """Build a torchvision backbone with ``weights`` (or random init) and strip its classifier."""
     try:
-        return factory(weights=weights if pretrained else None)
+        backbone = factory(weights=weights if pretrained else None)
     except (OSError, RuntimeError) as exc:
         if not pretrained:
             raise
         raise RuntimeError("Unable to load pretrained weights. Populate the torch hub "
                            "cache or use --no-pretrained for a smoke run.") from exc
+    backbone.fc = nn.Identity()
+    backbone.avgpool = GlobalAveragePool()
+    return backbone
 
 
-class BackboneRegressor(nn.Module):
-    def train(self, mode=True):
-        super().train(mode)
-        if getattr(self, "backbone_frozen", False):
-            # Keep pretrained statistics fixed, including after layer4 is unfrozen.
-            for module in self.backbone.modules():
-                if isinstance(module, nn.modules.batchnorm._BatchNorm):
-                    module.eval()
-        return self
+def resnet18_backbone(pretrained):
+    """ResNet-18 trunk returning 512 pooled features per image."""
+    return load_backbone(models.resnet18, models.ResNet18_Weights.DEFAULT, pretrained)
 
 
-class ResNetGRU(BackboneRegressor):
+class ResNetGRU(nn.Module):
+    """Per-frame ResNet-18 features summarized over time by a GRU."""
+
     def __init__(self, pretrained=True):
         super().__init__()
-        self.backbone = load_backbone(models.resnet18, models.ResNet18_Weights.DEFAULT, pretrained)
-        self.backbone.fc = nn.Identity()
-        self.backbone.avgpool = GlobalAveragePool()
+        self.backbone = resnet18_backbone(pretrained)
         self.gru = nn.GRU(512, 128, batch_first=True)
         self.head = regression_head(128)
 
@@ -70,38 +75,39 @@ class ResNetGRU(BackboneRegressor):
         batch, time, channels, height, width = frames.shape
         features = self.backbone(frames.reshape(batch * time, channels, height, width))
         _, hidden = self.gru(features.reshape(batch, time, -1))
-        return self.head(torch.cat((hidden[-1], angle.reshape(batch, 1)), dim=1)).squeeze(-1)
+        return predict_speed(self.head, hidden[-1], angle)
 
 
-class VideoRegressor(BackboneRegressor):
+class VideoRegressor(nn.Module):
+    """R(2+1)D-18 video network over the whole sequence."""
+
     def __init__(self, pretrained=True):
         super().__init__()
         self.backbone = load_backbone(models.video.r2plus1d_18,
                                       models.video.R2Plus1D_18_Weights.DEFAULT, pretrained)
-        self.backbone.fc = nn.Identity()
-        self.backbone.avgpool = GlobalAveragePool()
         self.head = regression_head(512)
 
     def forward(self, frames, angle):
         # Conv3d handles the configured sequence length; no temporal resize is needed.
         features = self.backbone(frames.permute(0, 2, 1, 3, 4).contiguous())
-        return self.head(torch.cat((features, angle.reshape(-1, 1)), dim=1)).squeeze(-1)
+        return predict_speed(self.head, features, angle)
 
 
-class SingleFrameRegressor(BackboneRegressor):
+class SingleFrameRegressor(nn.Module):
+    """ResNet-18 on one selected frame (motion-free control)."""
+
     def __init__(self, pretrained=True):
         super().__init__()
-        self.backbone = load_backbone(models.resnet18, models.ResNet18_Weights.DEFAULT, pretrained)
-        self.backbone.fc = nn.Identity()
-        self.backbone.avgpool = GlobalAveragePool()
+        self.backbone = resnet18_backbone(pretrained)
         self.head = regression_head(512)
 
     def forward(self, frames, angle):
-        features = self.backbone(frames[:, 0])
-        return self.head(torch.cat((features, angle.reshape(-1, 1)), dim=1)).squeeze(-1)
+        return predict_speed(self.head, self.backbone(frames[:, 0]), angle)
 
 
 class FlowCNN(nn.Module):
+    """Small CNN trained from scratch on stacked optical flow."""
+
     def __init__(self, frames_per_pass=5):
         super().__init__()
         if frames_per_pass < 2:
@@ -122,21 +128,16 @@ class FlowCNN(nn.Module):
         magnitude = frames.float().square().sum(dim=2).sqrt().mean(dim=1, keepdim=True)
         weights = F.adaptive_avg_pool2d(magnitude, features.shape[-2:]) + 1e-6
         features = (features.float() * weights).sum(dim=(2, 3)) / weights.sum(dim=(2, 3))
-        return self.head(torch.cat((features, angle.reshape(-1, 1)), dim=1)).squeeze(-1)
+        return predict_speed(self.head, features, angle)
 
 
-def build_model(name, pretrained=True, freeze_backbone=True, frames_per_pass=5):
+def build_model(name, pretrained=True, frames_per_pass=5):
     if name == "resnet18_gru":
-        model = ResNetGRU(pretrained)
-    elif name == "r2plus1d_18":
-        model = VideoRegressor(pretrained)
-    elif name == "single_frame":
-        model = SingleFrameRegressor(pretrained)
-    elif name == "flow_cnn":
+        return ResNetGRU(pretrained)
+    if name == "r2plus1d_18":
+        return VideoRegressor(pretrained)
+    if name == "single_frame":
+        return SingleFrameRegressor(pretrained)
+    if name == "flow_cnn":
         return FlowCNN(frames_per_pass)
-    else:
-        raise ValueError(f"Unsupported model '{name}'. Supported: {', '.join(SUPPORTED_MODELS)}")
-    model.backbone_frozen = freeze_backbone
-    model.backbone.requires_grad_(not freeze_backbone)
-    model.train()
-    return model
+    raise ValueError(f"Unsupported model '{name}'. Supported: {', '.join(SUPPORTED_MODELS)}")

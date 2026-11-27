@@ -1,7 +1,6 @@
 """Pass datasets; targets stay in km/h until the training boundary."""
 
 import copy
-import csv
 import hashlib
 import json
 import os
@@ -16,7 +15,10 @@ import torchvision
 from PIL import Image
 from torch.utils.data import Dataset
 
-from src.dataset_tools.dataset_common import frame_count, number, project_path, relative_pass_path
+from src.common.files import file_hash, json_sha256, project_path, read_json
+from src.dataset.dataset_common import (
+    claim_pass_path, frame_count, frame_name, number, read_dataset_csv, relative_pass_path,
+)
 
 
 TARGET_NORMALIZATION = {"center": 80.0, "scale": 50.0}
@@ -31,7 +33,14 @@ PREPROCESSING_VERSION = 1
 SAMPLE_FINGERPRINT_VERSION = 4
 
 
+def runtime_versions():
+    """Library versions that can change preprocessing results."""
+    return {"torch": str(torch.__version__), "torchvision": str(torchvision.__version__),
+            "opencv": str(cv2.__version__)}
+
+
 def make_preprocessing_spec(mode, normalization, frames_per_pass, fps, frame_selection="all"):
+    """Describe every preprocessing choice so evaluation can restore it exactly."""
     mean, std = RGB_NORMALIZATION[normalization]
     return {"version": PREPROCESSING_VERSION, "mode": mode,
             "frame_selection": frame_selection, "frames_per_pass": frames_per_pass, "fps": fps,
@@ -40,8 +49,7 @@ def make_preprocessing_spec(mode, normalization, frames_per_pass, fps, frame_sel
                     "mean": list(mean), "std": list(std)},
             "angle": {"scale": 90.0}, "target_normalization": dict(TARGET_NORMALIZATION),
             "flow": {"algorithm": "farneback", "parameters": dict(FARNEBACK), "scale": FLOW_SCALE},
-            "versions": {"torch": str(torch.__version__), "torchvision": str(torchvision.__version__),
-                         "opencv": str(cv2.__version__)}}
+            "versions": runtime_versions()}
 
 
 def validate_preprocessing_spec(spec):
@@ -84,42 +92,66 @@ def dataset_identity(dataset_dir, rows=None):
     """Identify split render provenance; older datasets fall back to metadata bytes."""
     dataset_dir = project_path(dataset_dir)
     source = dataset_dir / "generation_manifest.json"
-    if source.exists():
-        manifest = json.loads(source.read_text(encoding="utf-8"))
-        names = (set(manifest["models"]) if rows is None else
-                 {Path(row["relative_pass_path"]).parts[0] for row in rows})
-        # Grid bookkeeping and models outside this split do not change its renders.
-        provenance = {"invariant_config": manifest["invariant_config"],
-                      "generator_version": manifest["generator_version"],
-                      "models": {name: manifest["models"][name] for name in names}}
-        content = json.dumps(provenance, sort_keys=True, separators=(",", ":"),
-                             allow_nan=False).encode("utf-8")
-    else:
+    if not source.exists():
         source = dataset_dir / "metadata.csv"
-        content = source.read_bytes()
-    return {"source": source.name, "sha256": hashlib.sha256(content).hexdigest()}
+        return {"source": source.name, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+    manifest = read_json(source)
+    if rows is None:
+        names = set(manifest["models"])
+    else:
+        names = {Path(row["relative_pass_path"]).parts[0] for row in rows}
+    # Grid bookkeeping and models outside this split do not change its renders.
+    provenance = {"invariant_config": manifest["invariant_config"],
+                  "generator_version": manifest["generator_version"],
+                  "models": {name: manifest["models"][name] for name in names}}
+    return {"source": source.name, "sha256": json_sha256(provenance)}
 
 
 @lru_cache(maxsize=None)
 def _frame_set_sha256(sources):
-    """Hash an ordered full pass once while its source-file metadata is unchanged."""
+    """Hash an ordered full pass once while its source-file metadata is unchanged.
+
+    ``sources`` holds ``(path, size, mtime_ns, ctime_ns)``; only the stat values make
+    the cache key change when a file is replaced.
+    """
     digest = hashlib.sha256()
     for path, *_ in sources:
-        frame_digest = hashlib.sha256()
-        with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                frame_digest.update(chunk)
-        digest.update(path.name.encode("utf-8") + b"\0" + frame_digest.digest())
+        digest.update(path.name.encode("utf-8") + b"\0" + file_hash(path).digest())
     return digest.hexdigest()
 
 
 def pass_frame_sha256(pass_dir, count):
+    """Content hash of a pass's ``count`` frame PNGs in order."""
     sources = []
     for index in range(count):
-        path = pass_dir / f"frame_{index:04d}.png"
+        path = pass_dir / frame_name(index)
         stat = path.stat()
         sources.append((path, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
     return _frame_set_sha256(tuple(sources))
+
+
+def _sample_identity(dataset_dir, row):
+    """Identity of one pass: metadata, frame bytes and ground-truth content."""
+    path = relative_pass_path(dataset_dir, row["relative_pass_path"])
+    count = frame_count(row["frames_per_pass"])
+    try:
+        truth_bytes = (dataset_dir / path / "ground_truth.json").read_bytes()
+    except FileNotFoundError:
+        truth_bytes = None
+    truth = json.loads(truth_bytes) if truth_bytes is not None else {}
+    frames = truth.get("frames") or []
+    sample = {"relative_pass_path": path}
+    # Canonical floats keep split CSV formatting independent of identity.
+    for key in ("speed_kmh", "camera_angle_deg", "fps"):
+        sample[key] = number(row[key], key, positive=True).hex()
+    sample.update({
+        "frames_per_pass": count,
+        "frames_sha256": pass_frame_sha256(dataset_dir / path, count),
+        "passage_phase": truth.get("passage_phase"),
+        "first_frame_position_m": frames[0].get("car_position_m") if frames else None,
+        "ground_truth_sha256": hashlib.sha256(truth_bytes).hexdigest() if truth_bytes is not None else None,
+    })
+    return sample
 
 
 def sample_fingerprint(rows, dataset_dir, identity=None):
@@ -130,33 +162,12 @@ def sample_fingerprint(rows, dataset_dir, identity=None):
     """
     dataset_dir = project_path(dataset_dir)
     rows = list(rows)
-    identity = dataset_identity(dataset_dir, rows) if identity is None else identity
-    samples = []
-    for row in rows:
-        path = relative_pass_path(dataset_dir, row["relative_pass_path"])
-        count = frame_count(row["frames_per_pass"])
-        truth_path = dataset_dir / path / "ground_truth.json"
-        try:
-            content = truth_path.read_bytes()
-        except FileNotFoundError:
-            content = None
-        truth = json.loads(content) if content is not None else {}
-        frames = truth.get("frames") or []
-        samples.append({
-            "relative_pass_path": path,
-            # Canonical floats keep split CSV formatting independent of identity.
-            **{key: number(row[key], key, positive=True).hex()
-               for key in ("speed_kmh", "camera_angle_deg", "fps")},
-            "frames_per_pass": count,
-            "frames_sha256": pass_frame_sha256(dataset_dir / path, count),
-            "passage_phase": truth.get("passage_phase"),
-            "first_frame_position_m": frames[0].get("car_position_m") if frames else None,
-            "ground_truth_sha256": hashlib.sha256(content).hexdigest() if content is not None else None,
-        })
+    if identity is None:
+        identity = dataset_identity(dataset_dir, rows)
+    samples = [_sample_identity(dataset_dir, row) for row in rows]
     payload = {"version": SAMPLE_FINGERPRINT_VERSION, "dataset_identity": identity,
                "samples": sorted(samples, key=lambda sample: sample["relative_pass_path"])}
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"),
-                                     allow_nan=False).encode("utf-8")).hexdigest()
+    return json_sha256(payload)
 
 
 def normalize_target(value, center=TARGET_NORMALIZATION["center"], scale=TARGET_NORMALIZATION["scale"]):
@@ -168,13 +179,26 @@ def inverse_target(value, center=TARGET_NORMALIZATION["center"], scale=TARGET_NO
 
 
 def compute_flow(images, parameters=None):
+    """Farneback flow between consecutive RGB images, shape ``[T-1, 2, H, W]`` in pixels."""
+    if parameters is None:
+        parameters = FARNEBACK
     gray = [cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) for image in images]
-    return np.stack([
-        cv2.calcOpticalFlowFarneback(first, second, None,
-                                   **(FARNEBACK if parameters is None else parameters))
-        .transpose(2, 0, 1)
-        for first, second in zip(gray, gray[1:])
-    ]).astype(np.float32)
+    flows = []
+    for first, second in zip(gray, gray[1:]):
+        flow = cv2.calcOpticalFlowFarneback(first, second, None, **parameters)
+        flows.append(flow.transpose(2, 0, 1))
+    return np.stack(flows).astype(np.float32)
+
+
+def _shared_timing(row, key, expected, parse):
+    """Parse ``row[key]`` (or fall back to ``expected``); it must equal ``expected`` when set."""
+    value = row.get(key) or expected
+    if value is None:
+        raise ValueError(f"Split CSV or config must provide {key}")
+    parsed = parse(value)
+    if expected is not None and parsed != expected:
+        raise ValueError(f"Split {key}={parsed} differs from expected {expected}")
+    return parsed
 
 
 class SpeedDataset(Dataset):
@@ -207,60 +231,54 @@ class SpeedDataset(Dataset):
             raise ValueError(f"Unsupported frame selection: {frame_selection}")
         expected_fps = number(fps, "fps", positive=True) if fps is not None else None
         expected_frames = frame_count(frames_per_pass) if frames_per_pass is not None else None
-        self.cache_dir = (project_path(cache_dir) if cache_dir else
-                          self.dataset_dir / "_flow_cache")
+        self.cache_dir = project_path(cache_dir) if cache_dir else self.dataset_dir / "_flow_cache"
         if self.cache_dir == self.dataset_dir:
             raise ValueError("Flow cache must be separate from pass folders.")
-        with project_path(split_csv).open(newline="", encoding="utf-8-sig") as stream:
-            reader = csv.DictReader(stream)
-            required = {"relative_pass_path", "model_name", "speed_kmh", "camera_angle_deg"}
-            if not required <= set(reader.fieldnames or []):
-                raise ValueError(f"Split CSV needs columns: {sorted(required)}")
-            self.rows = list(reader)
+        required = {"relative_pass_path", "model_name", "speed_kmh", "camera_angle_deg"}
+        # The message lists every required column (no "{missing}" placeholder).
+        self.rows = read_dataset_csv(project_path(split_csv), required,
+                                     f"Split CSV needs columns: {sorted(required)}")
         if not self.rows:
             raise ValueError(f"Empty split: {split_csv}")
+        self.fps, self.frames_per_pass = self._parse_rows(expected_fps, expected_frames)
+        if preprocessing_spec is not None:
+            self.preprocessing_spec = copy.deepcopy(preprocessing_spec)
+        else:
+            self.preprocessing_spec = make_preprocessing_spec(
+                mode, normalization, self.frames_per_pass, self.fps, frame_selection)
+        validate_preprocessing_spec(self.preprocessing_spec)
+        self.image_size = tuple(self.preprocessing_spec["image_size"])
+        self.flow_parameters = self.preprocessing_spec["flow"]["parameters"]
+
+    def _parse_rows(self, fps, frames_per_pass):
+        """Validate and convert every split row in place; return the shared fps and frame count.
+
+        ``fps``/``frames_per_pass`` are the expected values (or ``None``); otherwise the
+        first row fixes them and every later row must agree.
+        """
         seen = set()
         for row in self.rows:
-            path = relative_pass_path(self.dataset_dir, row["relative_pass_path"])
-            if path in seen:
-                raise ValueError(f"Duplicate pass in split: {path}")
-            seen.add(path)
-            row["relative_pass_path"] = path
-            if Path(path).parts[0] != row["model_name"]:
-                raise ValueError(f"Model/path mismatch: {path}")
-            model_dir = self.dataset_dir / row["model_name"]
-            if self.cache_dir.is_relative_to(model_dir):
+            row["relative_pass_path"] = claim_pass_path(
+                self.dataset_dir, row, seen, "Duplicate pass in split")
+            if self.cache_dir.is_relative_to(self.dataset_dir / row["model_name"]):
                 raise ValueError("Flow cache must be separate from source model/pass folders.")
             for key in ("speed_kmh", "camera_angle_deg"):
                 row[key] = number(row[key], key, positive=True)
             if row["camera_angle_deg"] > 90:
                 raise ValueError("camera_angle_deg must be <= 90")
-            for key, expected, parse in (("fps", expected_fps, lambda v: number(v, "fps", positive=True)),
-                                         ("frames_per_pass", expected_frames, frame_count)):
-                value = row.get(key) or expected
-                if value is None:
-                    raise ValueError(f"Split CSV or config must provide {key}")
-                row[key] = parse(value)
-                if expected is not None and row[key] != expected:
-                    raise ValueError(f"Split {key}={row[key]} differs from expected {expected}")
-            if row is self.rows[0]:
-                expected_fps, expected_frames = row["fps"], row["frames_per_pass"]
-        self.fps, self.frames_per_pass = expected_fps, expected_frames
-        self.preprocessing_spec = copy.deepcopy(preprocessing_spec) if preprocessing_spec is not None else (
-            make_preprocessing_spec(mode, normalization, self.frames_per_pass, self.fps, frame_selection))
-        validate_preprocessing_spec(self.preprocessing_spec)
-        self.image_size = tuple(self.preprocessing_spec["image_size"])
-        self.flow_parameters = self.preprocessing_spec["flow"]["parameters"]
+            row["fps"] = _shared_timing(row, "fps", fps, lambda value: number(value, "fps", positive=True))
+            row["frames_per_pass"] = _shared_timing(row, "frames_per_pass", frames_per_pass, frame_count)
+            fps, frames_per_pass = row["fps"], row["frames_per_pass"]
+        return fps, frames_per_pass
 
     def __len__(self):
         return len(self.rows)
 
     def frame_paths(self, row):
-        # For an even sequence, use the later of the two central frames.
+        # For an even sequence, "middle" is the later of the two central frames.
         selected = {"first": 0, "middle": self.frames_per_pass // 2, "last": self.frames_per_pass - 1}
         indices = range(self.frames_per_pass) if self.frame_selection == "all" else [selected[self.frame_selection]]
-        return [self.dataset_dir / row["relative_pass_path"] / f"frame_{i:04d}.png"
-                for i in indices]
+        return [self.dataset_dir / row["relative_pass_path"] / frame_name(index) for index in indices]
 
     def read_images(self, paths):
         images = []
@@ -282,6 +300,7 @@ class SpeedDataset(Dataset):
         return self.cache_dir / row["relative_pass_path"] / f"flow_{digest}.npy"
 
     def load_flow(self, row, paths):
+        """Cached flow in pixels; an unreadable or mismatching cache file is recomputed."""
         cache = self.flow_cache_path(row, paths)
         if cache.is_file():
             try:
@@ -303,22 +322,28 @@ class SpeedDataset(Dataset):
             temporary.unlink(missing_ok=True)
         return flow
 
+    def load_rgb(self, paths):
+        """Scaled, optionally jittered and normalized RGB frames, shape ``[T, 3, H, W]``."""
+        rgb = self.preprocessing_spec["rgb"]
+        frames = torch.from_numpy(np.stack(self.read_images(paths))).permute(0, 3, 1, 2).float() / rgb["scale"]
+        if self.augment:
+            # One brightness/contrast pair for the whole sequence preserves motion cues.
+            brightness, contrast = torch.empty(2).uniform_(0.9, 1.1)
+            frames = ((frames - 0.5) * contrast + 0.5).mul(brightness).clamp(0, 1)
+        mean = torch.tensor(rgb["mean"])[None, :, None, None]
+        std = torch.tensor(rgb["std"])[None, :, None, None]
+        return (frames - mean) / std
+
     def __getitem__(self, index):
         row = self.rows[index]
         paths = self.frame_paths(row)
         if self.mode == "flow":
             frames = torch.from_numpy(self.load_flow(row, paths)) / self.preprocessing_spec["flow"]["scale"]
         else:
-            rgb = self.preprocessing_spec["rgb"]
-            frames = torch.from_numpy(np.stack(self.read_images(paths))).permute(0, 3, 1, 2).float() / rgb["scale"]
-            if self.augment:
-                brightness, contrast = torch.empty(2).uniform_(0.9, 1.1)
-                frames = ((frames - 0.5) * contrast + 0.5).mul(brightness).clamp(0, 1)
-            mean, std = rgb["mean"], rgb["std"]
-            frames = (frames - torch.tensor(mean)[None, :, None, None]) / torch.tensor(std)[None, :, None, None]
+            frames = self.load_rgb(paths)
+        angle = row["camera_angle_deg"] / self.preprocessing_spec["angle"]["scale"]
         return {"frames": frames.contiguous(),
-                "angle": torch.tensor([row["camera_angle_deg"] / self.preprocessing_spec["angle"]["scale"]],
-                                      dtype=torch.float32),
+                "angle": torch.tensor([angle], dtype=torch.float32),
                 "target": torch.tensor(row["speed_kmh"], dtype=torch.float32),
                 "meta": {key: row[key] for key in
                          ("relative_pass_path", "model_name", "speed_kmh", "camera_angle_deg")}}
