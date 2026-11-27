@@ -1,7 +1,9 @@
 # VSD .gitignore
-# Tracked: code, configs, tests, docs, small metadata (ground_truth.json, metadata.csv,
-# generation_manifest.json, split CSVs, metrics/evaluations, figures).
-# Ignored: anything large or regenerable (3D models, renders, caches, checkpoints, envs).
+# Tracked: code, configs, tests, README, project documentation (docs/*.docx), talk deck and
+# media, small metadata (metadata.csv, generation_manifest.json, split CSVs, metrics/evaluations,
+# figures).
+# Ignored: anything large or regenerable (3D models, renders, caches, checkpoints, envs) and
+# local scratch/work folders.
 
 # --- Python ---
 __pycache__/
@@ -44,8 +46,9 @@ assets/models_normalized/_checks/canonical_checks.json
 assets/models_normalized/_checks/*.png
 assets/models_normalized/_checks/*.log
 
-# --- Generated dataset: renders and caches ignored, ground truth / metadata tracked ---
+# --- Generated dataset: renders, per-pass ground truth and caches ignored; metadata tracked ---
 generated_dataset/**/*.png
+generated_dataset/**/ground_truth.json
 generated_dataset/_flow_cache/
 generated_dataset/*.log
 generated_dataset/**/*.tmp
@@ -55,6 +58,13 @@ generated_dataset/**/*.tmp
 # --- Training outputs: checkpoints ignored, metrics / evaluations / figures tracked ---
 training_runs/**/*.pt
 
+# --- Local scratch / work folders (never part of the project) ---
+.work/
+.*_work/
+_build/
+presentation/_build/
+generated_dataset_test*/
+
 # --- Editor / OS / local tool settings ---
 .vscode/
 .idea/
@@ -62,3 +72,8 @@ training_runs/**/*.pt
 Thumbs.db
 Desktop.ini
 .DS_Store
+# Office lock files of open documents (e.g. ~$VSD_dokumentacio.docx)
+~$*
+
+# --- Presentation export package (copies of tracked files) ---
+presentation/kuldes/
