@@ -1,4 +1,4 @@
-"""Numeric training/evaluation checks, the real optical-flow loader, fine-tune schedule and comparison."""
+"""Numeric training/evaluation checks, the real optical-flow loader, patience handling and comparison."""
 import csv
 import json
 import os
@@ -11,10 +11,15 @@ import torch
 from PIL import Image
 from torch import nn
 
-from src.training import dataset as ds
+from src.training import speed_dataset as ds
 from src.training import train as training_module
-from src.training.compare_models import main as compare_main
-from src.training.evaluate import evaluate, grouped_mae, regression_metrics, validate_evaluation_split
+from src.evaluation.compare_models import main as compare_main
+from src.evaluation import evaluate as evaluate_module
+from src.evaluation.compare_models import load_summaries
+from src.evaluation.reliability import reliability
+from src.evaluation.evaluate import (
+    evaluate, evaluation_suffix, grouped_mae, regression_metrics, static_frames, validate_evaluation_split,
+)
 from src.training.train import dataset_split_membership, parse_args, run_epoch
 
 from conftest import build_pipeline_dataset, pass_row, sample, train_argv, write_csv
@@ -156,21 +161,33 @@ def test_split_membership_is_case_normalized_and_resolved(tmp_path):
     assert dataset_split_membership(other)["pass_list_sha256"] != membership["pass_list_sha256"]
 
 
-# ---------- fine-tuning schedule ----------
-@pytest.mark.parametrize("model,epoch,extra,valid", [
-    ("single_frame", "0", [], False), ("single_frame", "5", [], False),
-    ("single_frame", "9", [], False), ("single_frame", "-2", [], False),
-    ("single_frame", "2", ["--no-freeze-backbone"], False),
-    ("flow_cnn", "2", [], False), ("single_frame", "4", [], True),
-])
-def test_unfreeze_schedule_validation(model, epoch, extra, valid):
-    argv = ["--model", model, "--epochs", "5", "--unfreeze-last-stage-epoch", epoch, *extra]
-    if valid:
-        args = parse_args(argv)
-        assert args.unfreeze_last_stage_epoch == 4 and args.freeze_backbone
-    else:
-        with pytest.raises(SystemExit):
-            parse_args(argv)
+# ---------- plain training: removed options ----------
+@pytest.mark.parametrize("flag", [["--freeze-backbone"], ["--no-freeze-backbone"],
+                                  ["--backbone-lr", "1e-5"], ["--unfreeze-last-stage-epoch", "2"]])
+def test_removed_fine_tuning_flags_are_rejected(flag, capsys):
+    base = ["--model", "single_frame", "--epochs", "5"]
+    assert parse_args(base).epochs == 5  # positive control: the base argv itself is valid
+    with pytest.raises(SystemExit) as exc:
+        parse_args([*base, *flag])
+    assert exc.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
+
+
+def test_real_training_config_has_no_removed_keys():
+    config = json.loads((Path(__file__).resolve().parents[1] / "configs" / "training_config.json")
+                        .read_text(encoding="utf-8"))
+
+    def keys(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                yield k
+                yield from keys(v)
+        elif isinstance(node, list):
+            for item in node:
+                yield from keys(item)
+
+    removed = {"freeze_backbone", "unfreeze_last_stage_epoch", "backbone_lr", "batch_size_note"}
+    assert not removed & set(keys(config))
 
 
 @pytest.fixture
@@ -190,21 +207,16 @@ def metrics_rows(run_dir):
 
 @pytest.mark.parametrize("extra,epochs,last,best", [
     (["--epochs", "8", "--patience", "2"], 3, 3, 1),
-    (["--epochs", "8", "--patience", "2", "--unfreeze-last-stage-epoch", "4"], 5, 5, 1),
     (["--epochs", "2", "--patience", "5"], 2, 2, 1),
 ])
-def test_patience_unfreeze_schedule_and_epoch_publication(tmp_path, fake_epochs, capsys, extra, epochs, last, best):
+def test_patience_and_epoch_publication(tmp_path, fake_epochs, capsys, extra, epochs, last, best):
     build_pipeline_dataset(tmp_path)
     training_module.main(train_argv(tmp_path, extra=extra))
     run = tmp_path / "runs" / "control"
     rows, out = metrics_rows(run), capsys.readouterr().out
     assert len(rows) == epochs
     assert ("[Early stop]" in out) == (epochs > 2)
-    if "--unfreeze-last-stage-epoch" in extra:
-        assert "Unfroze backbone.layer4" in out
-        assert [float(r["backbone_lr"]) for r in rows][:3] == [0.0, 0.0, 0.0]
-        assert float(rows[3]["backbone_lr"]) == pytest.approx(1e-5)
-        assert float(rows[3]["lr"]) > 0
+    assert list(rows[0]) == ["epoch", "train_loss", "val_loss", "val_mae_kmh", "val_rmse_kmh", "lr", "time"]
     assert {p.name for p in run.iterdir()} >= {"best_model.pt", "last_model.pt", "metrics.csv", "training_config.json"}
     checkpoints = [torch.load(run / name, map_location="cpu", weights_only=True)
                    for name in ("last_model.pt", "best_model.pt")]
@@ -410,7 +422,7 @@ def full_run(root, name, **kwargs):
     run.mkdir(parents=True)
     write_evaluation(run, **kwargs)
     (run / "training_config.json").write_text(json.dumps(
-        {"pretrained": True, "freeze_backbone": True, "unfreeze_last_stage_epoch": None}))
+        {"pretrained": True}))
     (run / "metrics.csv").write_text("epoch,val_mae_kmh\n1,5.0\n2,3.0\n3,4.0\n")
     return run
 
@@ -446,3 +458,192 @@ def test_compare_splits_groups_by_fingerprint_and_errors_when_nothing_is_eligibl
     assert (tmp_path / f"model_comparison_test_{'2' * 64}.csv").is_file()
     with pytest.raises(SystemExit):
         compare_main(["--output-root", str(tmp_path), "--split", "train"])
+
+
+# ---------- static input (motion removed) ----------
+@pytest.mark.parametrize("frames_count,middle", [(5, 2), (4, 2)])
+def test_static_rgb_repeats_the_middle_frame(frames_count, middle):
+    frames = torch.arange(frames_count, dtype=torch.float32).view(1, -1, 1, 1, 1).expand(2, -1, 3, 2, 2) + 0.5
+    out = static_frames(frames, "rgb")
+    assert out.shape == frames.shape and out.dtype == frames.dtype
+    for t in range(frames_count):
+        assert torch.equal(out[:, t], frames[:, middle])
+
+
+def test_static_flow_is_zero_with_same_shape_and_dtype():
+    flow = torch.randn(2, 4, 2, 3, 3)
+    out = static_frames(flow, "flow")
+    assert out.shape == flow.shape and out.dtype == flow.dtype and not out.any()
+
+
+def test_static_mode_must_be_known():
+    with pytest.raises(ValueError, match="Unsupported static"):
+        static_frames(torch.zeros(1, 2, 3, 2, 2), "other")
+
+
+def test_evaluate_static_input_feeds_the_model_the_middle_frame(monkeypatch):
+    seen = []
+
+    class Recorder(nn.Module):
+        def forward(self, frames, angle):
+            seen.append(frames.clone())
+            return frames.mean(dim=(1, 2, 3, 4))
+
+    frames = torch.arange(3, dtype=torch.float32).view(1, 3, 1, 1, 1).expand(2, 3, 1, 2, 2)
+    meta = {"speed_kmh": [1.0, 2.0], "relative_pass_path": ["p0", "p1"], "model_name": ["a", "b"],
+            "camera_angle_deg": [30.0, 30.0]}
+    batch = {"frames": frames, "angle": torch.zeros(2), "meta": meta}
+    monkeypatch.setattr(evaluate_module, "inverse_target", lambda x, **_: x)
+    metrics, _ = evaluate(Recorder(), [batch], torch.device("cpu"), {}, 1.0, static_input="rgb")
+    assert torch.equal(seen[0], frames[:, 1:2].expand_as(frames))
+    assert metrics["count"] == 2
+
+
+def test_compute_flow_of_identical_images_is_near_zero():
+    image = np.random.default_rng(0).integers(0, 255, (32, 32, 3), dtype=np.uint8)
+    flow = ds.compute_flow([image, image.copy(), image.copy()])
+    assert flow.shape == (2, 2, 32, 32)
+    assert np.abs(flow).max() < 0.1  # sub-pixel numerical noise only
+
+
+@pytest.mark.parametrize("name,static,expected", [
+    ("best_model.pt", False, "test"), ("best_model.pt", True, "test_static"),
+    ("last_model.pt", False, "test_last_model"), ("last_model.pt", True, "test_last_model_static"),
+])
+def test_evaluation_suffix(name, static, expected):
+    assert evaluation_suffix("test", Path(name), static_input=static) == expected
+
+
+@pytest.mark.parametrize("selection", ["first", "middle", "last"])
+def test_main_rejects_static_input_for_single_frame_before_writing(tmp_path, monkeypatch, selection):
+    checkpoint = {"training_config": {}, "preprocessing_spec": {"frame_selection": selection, "mode": "rgb",
+                                                                 "versions": {}}}
+    monkeypatch.setattr(evaluate_module, "load_model", lambda path, device: (None, checkpoint))
+    with pytest.raises(ValueError, match="multi-frame"):
+        evaluate_module.main(["--run-dir", str(tmp_path), "--static-input", "--device", "cpu"])
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_compare_excludes_static_evaluations(tmp_path):
+    run = reliable_run(tmp_path, "r", ERRORS["a"])
+    compare_main(["--output-root", str(tmp_path), "--split", "test"])
+    before = (tmp_path / "model_comparison_test.csv").read_bytes()
+    (run / "evaluation_test_static.json").write_text(json.dumps(
+        json.loads((run / "evaluation_test.json").read_text()) | {"input_check": "static", "mae_kmh": 1.0}))
+    with pytest.warns(UserWarning, match="input_check=static"):
+        compare_main(["--output-root", str(tmp_path), "--split", "test"])
+    assert (tmp_path / "model_comparison_test.csv").read_bytes() == before
+
+
+# ---------- reliability ----------
+def write_predictions(run, errors, baseline_errors, suffix="test", paths=None):
+    paths = paths or [f"car/pass_{i:02d}" for i in range(len(errors))]
+    rows = [{"relative_pass_path": p, "error_kmh": e, "mean_baseline_error_kmh": b}
+            for p, e, b in zip(paths, errors, baseline_errors)]
+    write_csv(run / f"predictions_{suffix}.csv", rows)
+
+
+def reliable_run(root, name, errors, seed=0, baseline=20.0, paths=None):
+    mae = float(np.mean(np.abs(errors)))
+    run = full_run(root, name, mae=mae, extra={"mean_baseline_mae_kmh": baseline})
+    (run / "training_config.json").write_text(json.dumps({"pretrained": True, "seed": seed}))
+    write_predictions(run, errors, [baseline] * len(errors), paths=paths)
+    return run
+
+
+def summaries_for(root, split="test"):
+    return load_summaries(sorted(root.glob("*/evaluation_*.json")), split)
+
+
+ERRORS = {"a": [1.0, -2.0, 3.0, -1.0, 2.0, 0.5], "b": [4.0, -3.0, 5.0, -6.0, 2.0, 4.5],
+          "c": [8.0, -9.0, 7.0, -6.0, 10.0, 8.5]}
+
+
+@pytest.fixture
+def three_runs(tmp_path):
+    for name, errors in ERRORS.items():
+        reliable_run(tmp_path, name, errors)
+    return tmp_path
+
+
+def test_reliability_is_deterministic(three_runs):
+    summaries = summaries_for(three_runs)
+    assert reliability(summaries, "test") == reliability(summaries, "test")
+
+
+def test_reliability_identical_copy_has_zero_pair_delta(tmp_path):
+    reliable_run(tmp_path, "x", ERRORS["a"])
+    reliable_run(tmp_path, "y", ERRORS["a"])
+    report = reliability(summaries_for(tmp_path), "test")
+    assert len(report["pairs"]) == 1
+    assert report["pairs"][0]["delta_mae_kmh"] == 0
+    assert report["pairs"][0]["delta_ci95"] == [0.0, 0.0]
+
+
+def test_reliability_run_statistics(three_runs):
+    report = reliability(summaries_for(three_runs), "test")
+    assert report["count"] == 6 and report["bootstrap"]["seed"] == 0
+    for run in report["runs"]:
+        low, high = run["mae_ci95"]
+        assert low <= run["mae_kmh"] <= high
+        assert low < high
+        assert run["mae_kmh"] == pytest.approx(np.mean(np.abs(ERRORS[run["run"]])))
+        assert run["delta_vs_baseline_kmh"] == pytest.approx(run["mae_kmh"] - 20.0)
+
+
+def test_reliability_pairs_are_ordered_better_to_worse(three_runs):
+    report = reliability(summaries_for(three_runs), "test")
+    assert [(p["better_run"], p["worse_run"]) for p in report["pairs"]] == [("a", "b"), ("a", "c"), ("b", "c")]
+    assert all(p["delta_mae_kmh"] <= 0 for p in report["pairs"])
+
+
+def test_reliability_rejects_stale_predictions(three_runs):
+    write_predictions(three_runs / "b", [1.0] * 6, [20.0] * 6)
+    with pytest.raises(ValueError, match="stale"):
+        reliability(summaries_for(three_runs), "test")
+
+
+def test_reliability_rejects_different_pass_sets(tmp_path):
+    reliable_run(tmp_path, "a", ERRORS["a"])
+    reliable_run(tmp_path, "b", ERRORS["b"], paths=[f"car/other_{i}" for i in range(6)])
+    with pytest.raises(ValueError, match="different pass set"):
+        reliability(summaries_for(tmp_path), "test")
+
+
+@pytest.mark.parametrize("seeds", [[42], [42, 43, 44]])
+def test_seed_summary_statistics(tmp_path, seeds):
+    maes = []
+    for seed in seeds:
+        errors = [e + (seed - 42) for e in ERRORS["a"]]
+        reliable_run(tmp_path, f"run_{seed}", errors, seed=seed)
+        maes.append(np.mean(np.abs(errors)))
+    entry, = reliability(summaries_for(tmp_path), "test")["seed_summary"]
+    assert entry["n"] == len(seeds) and entry["seeds"] == seeds
+    assert entry["test_mae_mean"] == pytest.approx(np.mean(maes))
+    assert entry["test_mae_min"] == pytest.approx(min(maes))
+    assert entry["test_mae_max"] == pytest.approx(max(maes))
+    expected_std = None if len(seeds) == 1 else pytest.approx(np.std(maes, ddof=1))
+    assert entry["test_mae_std"] == expected_std
+
+
+def test_compare_writes_reliability_report(three_runs):
+    compare_main(["--output-root", str(three_runs), "--split", "test"])
+    report = json.loads((three_runs / "model_reliability_test.json").read_text())
+    assert len(report["runs"]) == 3 and len(report["pairs"]) == 3
+
+
+def test_compare_skips_stale_reliability_but_writes_comparison(three_runs):
+    write_predictions(three_runs / "b", [1.0] * 6, [20.0] * 6)
+    with pytest.warns(UserWarning, match="Reliability skipped"):
+        compare_main(["--output-root", str(three_runs), "--split", "test"])
+    assert not (three_runs / "model_reliability_test.json").exists()
+    assert (three_runs / "model_comparison_test.csv").is_file()
+    assert (three_runs / "model_comparison_test.json").is_file()
+
+
+def test_compare_skips_reliability_when_predictions_are_missing(three_runs):
+    (three_runs / "b" / "predictions_test.csv").unlink()
+    with pytest.warns(UserWarning, match="Reliability skipped"):
+        compare_main(["--output-root", str(three_runs), "--split", "test"])
+    assert not (three_runs / "model_reliability_test.json").exists()
+    assert (three_runs / "model_comparison_test.json").is_file()
