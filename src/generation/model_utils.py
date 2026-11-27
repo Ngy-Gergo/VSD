@@ -1,5 +1,6 @@
-"""Import canonical vehicle assets, validate them, and release imported data."""
+"""Vehicle asset files: discovery, safe stems, import, canonical validation, and release."""
 
+import re
 from pathlib import Path
 
 import bpy
@@ -9,11 +10,47 @@ from mathutils import Vector
 
 SUPPORTED_EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj"}
 CANONICAL_LENGTH_M = 4.5
+MODEL_STEM_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_\-]*"
 NORMALIZE_INSTRUCTION = (
     "Run normalize_models.py with Blender: E:\\Blender\\blender.exe --background "
     "--python src/generation/normalize_models.py -- --input-dir assets/models "
     "--output-dir assets/models_normalized --overwrite"
 )
+
+
+def validate_model_stem(name):
+    """Model stems become directory names, so allow only a conservative character set."""
+    if not re.fullmatch(MODEL_STEM_PATTERN, name):
+        raise ValueError(f"Unsafe model stem {name!r}: expected ^{MODEL_STEM_PATTERN}$")
+
+
+def _is_model_file(path, canonical):
+    if not path.is_file():
+        return False
+    if canonical:
+        return re.fullmatch(MODEL_STEM_PATTERN + r"\.glb", path.name) is not None
+    return path.suffix.lower() in SUPPORTED_EXTENSIONS
+
+
+def find_models(models_dir, names, canonical=True):
+    """Discover canonical GLBs, or supported source formats for normalization."""
+    if not models_dir.is_dir():
+        raise FileNotFoundError(f"Models directory does not exist: {models_dir}")
+    models = sorted((path for path in models_dir.iterdir() if _is_model_file(path, canonical)),
+                    key=lambda path: path.name.lower())
+    if names:
+        requested = {name.strip() for name in names.split(",") if name.strip()}
+        missing = requested - {path.stem for path in models}
+        if missing:
+            raise ValueError(f"Unknown model(s): {', '.join(sorted(missing))}")
+        models = [path for path in models if path.stem in requested]
+    if not models:
+        raise ValueError(f"No supported models in {models_dir}")
+    for path in models:
+        validate_model_stem(path.stem)
+    if len({path.stem for path in models}) != len(models):
+        raise ValueError("Model stems must be unique across supported formats")
+    return models
 
 
 def import_model(filepath):

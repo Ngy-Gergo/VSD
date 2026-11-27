@@ -19,13 +19,20 @@ from mathutils import Vector
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parents[1]
-sys.path.insert(0, str(SCRIPT_DIR))
+# Blender runs this file directly: siblings import by plain name, shared helpers via src.common.
+sys.path[:0] = [str(entry) for entry in (SCRIPT_DIR, PROJECT_ROOT) if str(entry) not in sys.path]
 
-from blender_scene import clear_scene, setup_render_settings, setup_sun
-from model_utils import (CANONICAL_LENGTH_M, import_model, model_bounds,
-                         validate_normalized_model, world_vertices)
-from normalization_utils import normalize_model
-from metadata_writer import atomic_output, check_output_path, file_sha256
+from src.common.files import (  # noqa: E402
+    atomic_output, check_output_path, file_sha256, project_path, read_json,
+)
+from blender_scene import clear_scene, setup_render_settings, setup_sun  # noqa: E402
+from dataset_manifest import model_fingerprint  # noqa: E402
+from metadata_writer import normalization_fingerprint  # noqa: E402
+from model_utils import (  # noqa: E402
+    CANONICAL_LENGTH_M, find_models, import_model, model_bounds, validate_normalized_model,
+    world_vertices,
+)
+from normalization_utils import normalize_model  # noqa: E402
 
 NORMALIZER_VERSION = 1
 DEFAULT_CONFIG = {
@@ -34,16 +41,12 @@ DEFAULT_CONFIG = {
                 "tiny_extent_m": 0.05, "ground_margin_m": 0.05,
                 "detached_margin_m": 0.05},
 }
-
-
-def project_path(path):
-    path = Path(path)
-    return (path if path.is_absolute() else PROJECT_ROOT / path).resolve()
+WHEEL_CONTACT_TOLERANCE_M = 0.015
 
 
 def load_config(path):
     config = copy.deepcopy(DEFAULT_CONFIG)
-    supplied = json.loads(project_path(path).read_text(encoding="utf-8-sig"))
+    supplied = read_json(project_path(path), encoding="utf-8-sig")
     config.update({key: value for key, value in supplied.items() if key != "cleanup"})
     config["cleanup"].update(supplied.get("cleanup", {}))
     if config["car_length_m"] != CANONICAL_LENGTH_M:
@@ -60,6 +63,20 @@ def load_config(path):
                 raise ValueError(f"Invalid {key} override for {name}")
             config[key][name] = float(value)
     return config
+
+
+def _wheel_contact_gaps(wheels):
+    """Signed minimum Z of wheel geometry in each XY quadrant (+Y is front)."""
+    contacts = {}
+    for obj in wheels:
+        points = world_vertices(obj)
+        for side, x_sign in (("negative_x", -1), ("positive_x", 1)):
+            for axle, y_sign in (("rear", -1), ("front", 1)):
+                quadrant = points[(points[:, 0] * x_sign > 0) & (points[:, 1] * y_sign > 0)]
+                if len(quadrant):
+                    key = f"{axle}_{side}"
+                    contacts[key] = min(contacts.get(key, math.inf), float(quadrant[:, 2].min()))
+    return contacts
 
 
 def bake_vehicle(objects, stem, car_length_m, report):
@@ -90,16 +107,7 @@ def bake_vehicle(objects, stem, car_length_m, report):
     report["wheel_min_z_m"] = {
         obj.name: float(world_vertices(obj)[:, 2].min()) for obj in wheels}
     report["lowest_wheel_z_m"] = min(report["wheel_min_z_m"].values(), default=None)
-    contacts = {}
-    for obj in wheels:
-        points = world_vertices(obj)
-        for side, x_sign in (("negative_x", -1), ("positive_x", 1)):
-            for axle, y_sign in (("rear", -1), ("front", 1)):
-                quadrant = points[(points[:, 0] * x_sign > 0) & (points[:, 1] * y_sign > 0)]
-                if len(quadrant):
-                    key = f"{axle}_{side}"
-                    contacts[key] = min(contacts.get(key, math.inf), float(quadrant[:, 2].min()))
-    report["wheel_contact_gaps_m"] = contacts
+    report["wheel_contact_gaps_m"] = _wheel_contact_gaps(wheels)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True, isolate_users=True)
     bpy.ops.object.join()
     vehicle = bpy.context.object
@@ -153,18 +161,22 @@ def render_checks(stem, checks_dir):
     bpy.ops.render.render(write_still=True)
 
 
+def _read_glb_document(path):
+    """Return the JSON chunk of a binary glTF after checking its container header."""
+    with path.open("rb") as handle:
+        magic, version, length, json_length, chunk_type = struct.unpack("<4sIIII", handle.read(20))
+        if (magic != b"glTF" or version != 2 or length != path.stat().st_size or
+                chunk_type != 0x4E4F534A or json_length > length - 20):
+            raise ValueError(f"Invalid GLB container: {path}")
+        return json.loads(handle.read(json_length))
+
+
 def verify_export(output, checks_dir=None):
     """Discard the source scene and validate the actual GLB through a fresh import."""
     clear_scene()
     imported = import_model(output)
     metrics = validate_normalized_model(imported, output.name)
-    with output.open("rb") as handle:
-        header = handle.read(20)
-        magic, version, length, json_length, chunk_type = struct.unpack("<4sIIII", header)
-        if (magic != b"glTF" or version != 2 or length != output.stat().st_size or
-                chunk_type != 0x4E4F534A or json_length > length - 20):
-            raise ValueError(f"Invalid GLB container: {output}")
-        asset = json.loads(handle.read(json_length))
+    asset = _read_glb_document(output)
     if (any(buffer.get("uri") for buffer in asset.get("buffers", [])) or
             any("bufferView" not in image for image in asset.get("images", []))):
         raise ValueError(f"Normalized GLB must embed all geometry and textures: {output}")
@@ -179,6 +191,24 @@ def write_report(path, report):
     with atomic_output(path, path.parent) as handle:
         json.dump(report, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
+
+
+def _overrides_for(config, model_name):
+    return {"yaw_deg": config["yaw_overrides_deg"].get(model_name, 0),
+            "z_offset_m": config["z_offset_m"].get(model_name, 0)}
+
+
+def applied_config_matches(entry, config, model_name):
+    """Compare only the configuration applied to this model, not the whole config file."""
+    try:
+        current = {key: entry[key] for key in
+                   ("output_sha256", "source_sha256", "normalizer_version")} | {
+            "normalization_config": config,
+            "overrides_used": _overrides_for(config, model_name)}
+        return (normalization_fingerprint(entry, model_name)["normalization_config"] ==
+                normalization_fingerprint(current, model_name)["normalization_config"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
 
 
 def report_wheel_contacts(entry, source_dir):
@@ -205,16 +235,79 @@ def report_wheel_contacts(entry, source_dir):
     inspection.update({
         "wheel_contact_gaps_m": contacts,
         "wheel_contact_measurement": "signed minimum Z of wheel geometry in each XY quadrant; +Y is front",
-        "wheel_contact_tolerance_m": 0.015,
-        "wheels_on_ground": len(contacts) == 4 and all(abs(gap) <= 0.015 for gap in contacts.values()),
+        "wheel_contact_tolerance_m": WHEEL_CONTACT_TOLERANCE_M,
+        "wheels_on_ground": len(contacts) == 4 and all(
+            abs(gap) <= WHEEL_CONTACT_TOLERANCE_M for gap in contacts.values()),
         "wheels_on_ground_definition": "All four wheel contact gaps are within a 15 mm tolerance of z=0.",
         "source_geometry_limitation": "Small wheel height differences (3-11 mm) are accepted source geometry; no per-wheel correction is applied.",
     })
 
 
-def main():
-    from generate_dataset import _model_fingerprint, find_models
+def _is_current(entry, output, source, config, verify_only):
+    """A kept asset must match its report entry (and, unless verifying only, its source and config)."""
+    if (not entry or entry.get("output_sha256") != file_sha256(output) or
+            entry.get("normalizer_version") != NORMALIZER_VERSION):
+        return False
+    return verify_only or (entry.get("source_sha256") == file_sha256(source) and
+                           applied_config_matches(entry, config, source.stem))
 
+
+def verify_existing(source, output, entry, config, source_dir, output_dir, verify_only):
+    """Re-import an already normalized asset and refresh its checks in its report entry."""
+    model_fingerprint(output)
+    if not _is_current(entry, output, source, config, verify_only):
+        raise ValueError(f"Stale/unverified normalized asset {output}; use --overwrite")
+    report_wheel_contacts(entry, source_dir)
+    entry["reimport_check"] = verify_export(output, output_dir / "_checks")
+    print(f"[Verified] {source.stem}: {entry['reimport_check']}", flush=True)
+
+
+def export_verified_glb(output, output_dir):
+    """Export the baked vehicle to a private temporary GLB, verify it, then publish it atomically."""
+    temporary = output_dir / "_tmp" / f"{output.stem}.{uuid.uuid4().hex}.glb"
+    check_output_path(temporary, output_dir)
+    temporary.parent.mkdir(parents=True, exist_ok=True)
+    created = False
+    try:
+        with temporary.open("xb"):
+            created = True
+        bpy.ops.export_scene.gltf(filepath=str(temporary), export_format="GLB",
+                                  use_selection=True, export_animations=False,
+                                  export_cameras=False, export_lights=False)
+        # Validate before publishing the new output or updating its report.
+        metrics = verify_export(temporary)
+        check_output_path(output, output_dir)
+        os.replace(temporary, output)
+    finally:
+        if created:
+            check_output_path(temporary, output_dir)
+            temporary.unlink(missing_ok=True)
+    return metrics
+
+
+def normalize_source(source, output, config, source_dir, output_dir):
+    """Normalize, bake, export and check one source vehicle; return its new report entry."""
+    clear_scene()
+    imported = import_model(source)
+    entry = {"source_file": source.name, "source_sha256": file_sha256(source),
+             "output_file": output.name, "normalizer_version": NORMALIZER_VERSION,
+             "normalization_config": copy.deepcopy(config),
+             "overrides_used": _overrides_for(config, source.stem)}
+    normalize_model(imported, config["car_length_m"],
+                    entry["overrides_used"]["yaw_deg"],
+                    entry["overrides_used"]["z_offset_m"], entry, config["cleanup"])
+    bake_vehicle(imported, source.stem, config["car_length_m"], entry)
+    metrics = export_verified_glb(output, output_dir)
+    entry.update(metrics)
+    entry["output_sha256"] = file_sha256(output)
+    entry["reimport_check"] = metrics
+    report_wheel_contacts(entry, source_dir)
+    render_checks(source.stem, output_dir / "_checks")
+    print(f"[Normalized] {source.stem}: {entry['dimensions_m']}", flush=True)
+    return entry
+
+
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, default=Path("assets/models"))
     parser.add_argument("--output-dir", type=Path, default=Path("assets/models_normalized"))
@@ -224,7 +317,11 @@ def main():
     parser.add_argument("--verify-only", action="store_true",
                         help="Re-import existing outputs and refresh checks without normalizing")
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
     config = load_config(args.config)
     source_dir, output_dir = project_path(args.input_dir), project_path(args.output_dir)
     if source_dir == output_dir:
@@ -233,7 +330,7 @@ def main():
                          canonical=args.verify_only)
     output_dir.mkdir(parents=True, exist_ok=True)
     report_path = output_dir / "normalization_report.json"
-    report = (json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists()
+    report = (read_json(report_path) if report_path.exists()
               else {"normalizer_version": NORMALIZER_VERSION, "models": {}})
     canonical_checks = {}
     for source in models:
@@ -242,54 +339,10 @@ def main():
             raise ValueError(f"Refusing to overwrite source model {source}")
         entry = report["models"].get(source.stem)
         if args.verify_only or (output.exists() and not args.overwrite):
-            _model_fingerprint(output)
-            if (not entry or entry.get("output_sha256") != file_sha256(output) or
-                    entry.get("normalizer_version") != NORMALIZER_VERSION or
-                    (not args.verify_only and
-                     (entry.get("source_sha256") != file_sha256(source) or
-                      entry.get("normalization_config") != config))):
-                raise ValueError(f"Stale/unverified normalized asset {output}; use --overwrite")
-            report_wheel_contacts(entry, source_dir)
-            entry["reimport_check"] = verify_export(output, output_dir / "_checks")
-            print(f"[Verified] {source.stem}: {entry['reimport_check']}", flush=True)
+            verify_existing(source, output, entry, config, source_dir, output_dir, args.verify_only)
         else:
-            clear_scene()
-            imported = import_model(source)
-            entry = {"source_file": source.name, "source_sha256": file_sha256(source),
-                     "output_file": output.name, "normalizer_version": NORMALIZER_VERSION,
-                     "normalization_config": copy.deepcopy(config),
-                     "overrides_used": {
-                         "yaw_deg": config["yaw_overrides_deg"].get(source.stem, 0),
-                         "z_offset_m": config["z_offset_m"].get(source.stem, 0)}}
-            normalize_model(imported, config["car_length_m"],
-                            entry["overrides_used"]["yaw_deg"],
-                            entry["overrides_used"]["z_offset_m"], entry, config["cleanup"])
-            bake_vehicle(imported, source.stem, config["car_length_m"], entry)
-            temporary = output_dir / "_tmp" / f"{output.stem}.{uuid.uuid4().hex}.glb"
-            check_output_path(temporary, output_dir)
-            temporary.parent.mkdir(parents=True, exist_ok=True)
-            created = False
-            try:
-                with temporary.open("xb"):
-                    created = True
-                bpy.ops.export_scene.gltf(filepath=str(temporary), export_format="GLB",
-                                          use_selection=True, export_animations=False,
-                                          export_cameras=False, export_lights=False)
-                # Validate before publishing the new output or updating its report.
-                metrics = verify_export(temporary)
-                check_output_path(output, output_dir)
-                os.replace(temporary, output)
-            finally:
-                if created:
-                    check_output_path(temporary, output_dir)
-                    temporary.unlink(missing_ok=True)
-            entry.update(metrics)
-            entry["output_sha256"] = file_sha256(output)
-            entry["reimport_check"] = metrics
-            report_wheel_contacts(entry, source_dir)
-            render_checks(source.stem, output_dir / "_checks")
+            entry = normalize_source(source, output, config, source_dir, output_dir)
             report["models"][source.stem] = entry
-            print(f"[Normalized] {source.stem}: {entry['dimensions_m']}", flush=True)
         report["normalizer_version"] = NORMALIZER_VERSION
         write_report(report_path, report)
         canonical_checks[source.stem] = {**entry["reimport_check"],

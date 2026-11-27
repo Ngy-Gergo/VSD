@@ -5,6 +5,8 @@ import math
 import bpy
 from mathutils import Euler, Vector
 
+from pass_sampling import camera_aim_y, passage_envelope
+
 
 def clear_scene():
     """Start from an empty Blender file, including orphaned default assets."""
@@ -90,47 +92,11 @@ def setup_camera(config):
 
 
 def set_camera_angle(camera, angle_deg, height_m):
-    """Aim toward -Y at the requested degrees below horizontal."""
-    angle = math.radians(angle_deg)
-    y_aim = 0.0 if angle_deg == 90 else -height_m / math.tan(angle)
+    """Aim toward -Y at the requested degrees below horizontal; return the aimed road Y."""
+    # Euler angles, not to_track_quat: the track construction degenerates at 90 degrees.
     camera.rotation_euler = Euler((math.radians(90 - angle_deg), 0, math.pi))
     bpy.context.view_layer.update()
-    return y_aim
-
-
-def passage_envelope(config, y_aim):
-    """Bound all frames for the common middle-position interval at reference speed."""
-    box = config["fit_box_m"]
-    travel = (config["frames_per_pass"] - 1) * config["lens_fit_speed_kmh"] / 3.6 / config["fps"]
-    envelope = config["phase_envelope_m"] + travel
-    half_span = (envelope + box["length"]) / 2
-    distance = math.hypot(config["camera_height_m"], y_aim)
-    sine, cosine = config["camera_height_m"] / distance, -y_aim / distance
-    max_x = abs(config["lane_offset_m"]) + box["width"] / 2
-
-    def ratio(center_y):
-        maximum = 0.0
-        for y in (center_y - half_span, center_y + half_span):
-            for z in (0, box["height"]):
-                height = config["camera_height_m"] - z
-                depth = sine * height - cosine * y
-                if depth <= 0:
-                    return math.inf
-                maximum = max(maximum, max_x / depth, abs(sine * y + cosine * height) / depth)
-        return maximum
-
-    # Each projected coordinate is monotone in road position. Their maximum
-    # has a single minimum; search away from the near, foreshortened edge.
-    low, high = y_aim - envelope, y_aim
-    for _ in range(48):
-        left, right = low + (high - low) / 3, high - (high - low) / 3
-        if ratio(left) < ratio(right):
-            high = right
-        else:
-            low = left
-    center = min((y_aim, (low + high) / 2), key=ratio)
-    half_envelope = envelope / 2
-    return center - half_envelope, center + half_envelope
+    return camera_aim_y(angle_deg, height_m)
 
 
 def fit_camera_lens(camera, config, y_aim):

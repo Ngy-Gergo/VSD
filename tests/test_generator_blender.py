@@ -109,8 +109,8 @@ def test_verify_only_refreshes_checks_and_preserves_asset_and_provenance(verifie
     assert new["output_sha256"] == old["output_sha256"] == sha(norm / "audi_a7.glb")
     assert new["reimport_check"]["dimensions_m"] == pytest.approx(old["reimport_check"]["dimensions_m"])
     assert [p.name for p in norm.glob("*.glb")] == ["audi_a7.glb"]
-    assert (metadata_writer._normalization_fingerprint(old, "audi_a7")
-            == metadata_writer._normalization_fingerprint(new, "audi_a7"))      # passes stay valid
+    assert (metadata_writer.normalization_fingerprint(old, "audi_a7")
+            == metadata_writer.normalization_fingerprint(new, "audi_a7"))      # passes stay valid
 
 
 def test_verify_only_rejects_tampered_report(normalized, tmp_path):
@@ -145,7 +145,7 @@ def truth_of(out, folder="speed_130_angle_90"):
 
 
 def test_generator_publishes_complete_pngs_accepted_by_the_inspector(generated):
-    from src.dataset_tools.inspect_dataset import inspect_dataset
+    from src.dataset.inspect_dataset import inspect_dataset
 
     out, result, _ = generated
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
@@ -331,7 +331,7 @@ def test_fastest_closest_pass_at_each_envelope_endpoint_is_fully_visible(normali
         assert ys[0] == pytest.approx(lo, abs=0.05 * (hi - lo))    # starts at the near edge of the envelope
     else:
         assert ys[-1] == pytest.approx(hi, abs=0.05 * (hi - lo))   # ends at the far edge
-    from src.dataset_tools.inspect_dataset import inspect_dataset
+    from src.dataset.inspect_dataset import inspect_dataset
     assert inspect_dataset(out, require_manifest=True)["valid"]
 
 

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GEN_DIR = ROOT / "src" / "generation"
 FAKE_MODULES = ("bpy", "mathutils", "bpy_extras", "bpy_extras.object_utils")
 LOCAL_MODULES = ("generate_dataset", "blender_scene", "metadata_writer", "model_utils",
-                 "normalization_utils", "normalize_models")
+                 "normalization_utils", "normalize_models", "generation_config", "pass_sampling",
+                 "dataset_manifest", "dataset_safety")
 
 
 @pytest.fixture(scope="session")
@@ -253,6 +254,8 @@ def read_csv(path):
 # Generation builders are shared by the logic and destructive-operation tests.
 CLEANUP = {"planar_height_m": 0.02, "planar_area_m2": 0.5, "tiny_extent_m": 0.05,
            "ground_margin_m": 0.05, "detached_margin_m": 0.05}
+# Per-quadrant wheel contact gaps that are all within the 15 mm on-ground tolerance.
+GAPS_OK = {"rear_negative_x": 0.003, "rear_positive_x": -0.011, "front_negative_x": 0.0, "front_positive_x": 0.015}
 
 
 def args(**over):
