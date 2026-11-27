@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -11,10 +12,12 @@ import matplotlib.pyplot as plt
 import pytest
 
 from conftest import ROOT, build_dataset, read_csv, write_csv
-from src.project_tools import generate_plots as gp
-from src.training.compare_models import summarize_run
+from src.reporting import generate_plots as gp
+from src.reporting import plot_data, plot_figures, plot_inputs, plot_style
+from src.evaluation.compare_models import summarize_run
 
-SCRIPT = ROOT / "src/project_tools/generate_plots.py"
+SCRIPT = ROOT / "src/reporting/generate_plots.py"
+SAVE_FIGURE = plot_figures.save_figure
 FP1, FP2 = "a" * 64, "b" * 64
 SPEEDS, ANGLES = (30, 60), (30, 90)
 MODELS = {"train": "m_train", "val": "m_val", "test": "m_test"}
@@ -64,8 +67,7 @@ def make_run(world, name, model="resnet18_gru", fingerprint=FP1, version=3, sele
             {"epoch": 2, "train_loss": .5, "val_loss": .6, "val_mae_kmh": 12.0}])
     if config:
         (run / "training_config.json").write_text(json.dumps(
-            {"model": model, "frame_selection": selection or "all", "pretrained": True,
-             "freeze_backbone": True, "unfreeze_last_stage_epoch": None}))
+            {"model": model, "frame_selection": selection or "all", "pretrained": True}))
     test_rows = split_rows("test")
     if predictions:
         write_csv(run / "predictions_test.csv", [
@@ -103,7 +105,7 @@ def run_figs(world, suffix):
 
 
 def loaded(world, name="r", **kwargs):
-    return gp.load_run(make_run(world, name, **kwargs).resolve(), {}, "test", world["dataset"])
+    return plot_inputs.load_run(make_run(world, name, **kwargs).resolve(), {}, "test", world["dataset"])
 
 
 @pytest.fixture(autouse=True)
@@ -115,7 +117,7 @@ def cheap_rendering(monkeypatch):
         finally:
             plt.close(fig)
         return path
-    monkeypatch.setattr(gp, "save_figure", quick)
+    monkeypatch.setattr(plot_figures, "save_figure", quick)
 
 
 def test_full_run_creates_deterministic_sanitized_figures_and_index(world, capsys):
@@ -288,23 +290,124 @@ def test_optional_comparison_records_fall_back_to_current_evaluation(world, caps
     assert fragment in err if fragment else err == ""
 
 
-@pytest.mark.parametrize("control,labels", [(True, ("Egy képkocka – középső (kontroll)", "ResNet-18 + GRU")),
-                                           (False, ("[gru_a]", "[gru_b]"))])
-def test_model_and_control_labels_are_unambiguous(world, control, labels):
+@pytest.mark.parametrize("labels", [("Egy képkocka – középső (kontroll)", "ResNet-18 + GRU")])
+def test_model_and_control_labels_are_unambiguous(world, labels):
     make_run(world, "gru_a")
-    make_run(world, "gru_b", model="single_frame" if control else "resnet18_gru", selection="middle" if control else None)
+    make_run(world, "gru_b", model="single_frame", selection="middle")
     assert run_main(world) == 0 and "model_comparison_test.png" in names(world)
     assert all(label in (world["out"] / "index.md").read_text(encoding="utf-8") for label in labels)
+
+
+@pytest.mark.parametrize("model,selection,expected", [
+    ("resnet18_gru", None, "ResNet-18 + GRU"),
+    ("single_frame", "first", "Egy képkocka – első (kontroll)"),
+    ("single_frame", "last", "Egy képkocka – utolsó (kontroll)"),
+])
+def test_run_label_is_model_label_only(world, model, selection, expected):
+    run = loaded(world, name="misleading_frozen_run_999", model=model, selection=selection)
+    run["training_config"] = {"freeze_backbone": True}
+    plot_style.set_run_styles([run])
+    assert run["label"] == expected
+    assert "comparison_label" not in run
+
+
+def test_same_run_name_under_different_parents_gets_distinct_labels(world):
+    runs = []
+    for parent in ("cars10", "cars20"):
+        folder = world["runs"] / parent
+        folder.mkdir()
+        runs.append(loaded({**world, "runs": folder}, name="resnet18_gru_run_001"))
+    other = loaded(world, name="flow_run", model="flow_cnn")
+    plot_style.set_run_styles([*runs, other])
+    assert runs[0]["label"].endswith("[cars10/resnet18_gru_run_001]")
+    assert runs[1]["label"].endswith("[cars20/resnet18_gru_run_001]")
+    assert "[" not in other["label"]  # only real collisions get a suffix
+
+
+def test_repeated_runs_of_one_model_get_distinct_shade_and_marker(world):
+    runs = [loaded(world, name=f"r2plus1d_18_run_{index:03d}", model="r2plus1d_18") for index in (2, 1)]
+    runs.append(loaded(world, name="flow_cnn_run_001", model="flow_cnn"))
+    plot_style.set_run_styles(runs)
+    second, first, flow = runs
+    # run_001 keeps the model color and circle marker; run_002 is darker with another marker.
+    assert first["color"] == plot_style.MODEL_COLORS["r2plus1d_18"] and first["marker"] == "o"
+    assert second["color"] != first["color"] and second["marker"] != first["marker"]
+    assert flow["color"] == plot_style.MODEL_COLORS["flow_cnn"] and flow["marker"] == "o"
+
+
+def test_identical_parent_and_run_name_fall_back_to_safe_run_name(world):
+    runs = []
+    for root in ("one", "two"):
+        folder = world["runs"] / root / "same"
+        folder.mkdir(parents=True)
+        runs.append(loaded({**world, "runs": folder}, name="run"))
+    plot_style.set_run_styles(runs)
+    safe = [run["safe_run_name"] for run in runs]
+    assert safe[0] != safe[1] and not any("/" in n or "\\" in n for n in safe)
+    assert [run["label"] for run in runs] == [f"ResNet-18 + GRU [same/run] [{n}]" for n in safe]
+
+
+@pytest.mark.parametrize("kind", ["comparison", "mae_per_camera_angle", "mae_per_speed"])
+def test_comparison_labels_do_not_overlap_data_or_each_other(world, monkeypatch, kind):
+    runs = [loaded(world, name=f"{model}_run_{index:03d}", model=model, selection=selection)
+            for index, (model, selection) in enumerate([
+                ("resnet18_gru", None), ("resnet18_gru", None), ("r2plus1d_18", None),
+                ("r2plus1d_18", None), ("flow_cnn", None), ("single_frame", "first"),
+                ("single_frame", "middle"), ("single_frame", "last")])]
+    plot_style.set_run_styles(runs)
+
+    def check_ticks(fig, path):
+        fig.tight_layout()
+        fig.canvas.draw()
+        for ax in fig.axes:
+            if kind == "comparison":
+                bounds = [tick.get_window_extent() for tick in ax.get_xticklabels()]
+                assert all(left.x1 < right.x0 for left, right in zip(bounds, bounds[1:]))
+            else:
+                legend = ax.get_legend()
+                assert legend.get_window_extent().y1 < ax.get_window_extent().y0
+                assert ax.get_window_extent().height > fig.bbox.height * 0.45
+                assert all(text.get_fontsize() == 10 for text in legend.get_texts())
+        plt.close(fig)
+        return path
+
+    monkeypatch.setattr(plot_figures, "save_figure", check_ticks)
+    if kind == "comparison":
+        plot_figures.plot_model_comparison(runs, "test", FP1, world["out"] / "comparison.png")
+    else:
+        plot_figures.plot_grouped_mae(runs, kind, "Test title", "Test axis", "test", FP1,
+                                     world["out"] / "grouped.png")
+
+
+@pytest.mark.parametrize("writer", ["figure", "index"])
+def test_failed_atomic_publication_preserves_existing_output(tmp_path, monkeypatch, writer):
+    path = tmp_path / ("figure.png" if writer == "figure" else "index.md")
+    path.write_bytes(b"existing output")
+
+    def fail_replace(source, target):
+        assert source.parent == target.parent == tmp_path
+        assert source.read_bytes() != b"existing output"
+        assert target.read_bytes() == b"existing output"
+        raise OSError("publication failed")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(OSError, match="publication failed"):
+        if writer == "figure":
+            SAVE_FIGURE(plt.figure(), path)
+        else:
+            gp.write_index(tmp_path, [])
+    assert path.read_bytes() == b"existing output"
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_read_metrics_validation(tmp_path):
     base = {"epoch": 1, "train_loss": 1, "val_loss": 1, "val_mae_kmh": 1}
     write_csv(tmp_path / "metrics.csv", [dict(base, epoch=2), base])
-    assert [m["epoch"] for m in gp.read_metrics(tmp_path)] == [1, 2]
+    assert [m["epoch"] for m in plot_inputs.read_metrics(tmp_path)] == [1, 2]
     for rows in ([base, base], [dict(base, train_loss="nan")], [{"epoch": 1, "train_loss": 1}]):
         write_csv(tmp_path / "metrics.csv", rows)
         with pytest.raises(ValueError):
-            gp.read_metrics(tmp_path)
+            plot_inputs.read_metrics(tmp_path)
 
 
 @pytest.mark.parametrize("updates,duplicate", [({"relative_pass_path": "../x/speed_001_angle_01"}, False),
@@ -313,14 +416,14 @@ def test_read_pass_rows_rejects_bad_rows(world, tmp_path, updates, duplicate):
     row = dict(pass_row("m_test", 30, 30), **updates)
     path = write_csv(tmp_path / "rows.csv", [row] * (2 if duplicate else 1))
     with pytest.raises(ValueError, match="Duplicate" if duplicate else None):
-        gp.read_pass_rows(path, world["dataset"])
+        plot_inputs.read_pass_rows(path, world["dataset"])
 
 
 def test_split_assignments_reject_pass_in_two_splits(world):
     write_csv(world["splits"] / "val.csv", split_rows("train"))
-    metadata = gp.read_pass_rows(world["dataset"] / "metadata.csv", world["dataset"])
+    metadata = plot_inputs.read_pass_rows(world["dataset"] / "metadata.csv", world["dataset"])
     with pytest.raises(ValueError, match="multiple splits"):
-        gp.read_split_assignments(world["splits"], world["dataset"], metadata)
+        plot_inputs.read_split_assignments(world["splits"], world["dataset"], metadata)
 
 
 @pytest.mark.parametrize("empty", [False, True])
@@ -345,16 +448,16 @@ def test_direct_script_invocation_outside_project(world, tmp_path, empty):
 
 def test_plot_data_math_uses_validated_predictions(world):
     run = loaded(world, extra_eval={"mean_baseline_mae_kmh": 1.0})
-    rows = gp.run_predictions(run, "test")
+    rows = plot_data.run_predictions(run, "test")
     assert [r["error_kmh"] for r in rows] == [1.0, -2.0, 3.0, -4.0]
     assert [r["predicted_kmh"] - r["speed_kmh"] for r in rows] == [1.0, -2.0, 3.0, -4.0]
     assert [r["speed_kmh"] for r in rows] == [30.0, 30.0, 60.0, 60.0]
     assert run["evaluation"]["mae_kmh"] == pytest.approx(2.5)
     assert run["evaluation"]["rmse_kmh"] == pytest.approx(math.sqrt(30 / 4))
-    assert gp.baseline_metrics(run, "test") == pytest.approx({"mean": 45.0, "mae_kmh": 15.0, "rmse_kmh": 15.0})
+    assert plot_data.baseline_metrics(run, "test") == pytest.approx({"mean": 45.0, "mae_kmh": 15.0, "rmse_kmh": 15.0})
     for key, numeric, expected in [("mae_per_camera_angle", True, {30.0: 2.0, 90.0: 3.0}),
         ("mae_per_speed", True, {30.0: 1.5, 60.0: 3.5}), ("mae_per_model_name", False, {"m_test": 2.5})]:
-        assert dict(gp.grouped_values([run], key, numeric, "test")[0][1]) == pytest.approx(expected)
+        assert dict(plot_data.grouped_values([run], key, numeric, "test")[0][1]) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("key,numeric,bad", [
@@ -365,13 +468,13 @@ def test_plot_data_math_uses_validated_predictions(world):
 def test_stale_saved_grouped_maes_are_rejected(world, capsys, key, numeric, bad):
     run = loaded(world, extra_eval={key: bad})
     with pytest.raises(ValueError, match="No valid"):
-        gp.grouped_values([run], key, numeric, "test")
+        plot_data.grouped_values([run], key, numeric, "test")
     assert "disagree" in capsys.readouterr().err
 
 
 def test_grouped_mae_within_tolerance_is_accepted(world):
     run = loaded(world, extra_eval={"mae_per_speed": {"30": 1.5004, "60": 3.4996}})
-    assert gp.grouped_values([run], "mae_per_speed", True, "test")
+    assert plot_data.grouped_values([run], "mae_per_speed", True, "test")
 
 
 def last_checkpoint(world):
@@ -387,9 +490,9 @@ def test_last_checkpoint_uses_its_predictions_and_can_use_comparison_record_alon
     assert run_main(world) == 0
     assert len(run_figs(world, "predicted_vs_true_test")) == len(run_figs(world, "error_distribution_test")) == 1
     assert "model_comparison_test.png" in names(world) and capsys.readouterr().err == ""
-    result = gp.load_run(run.resolve(), {run.resolve(): [summary]}, "test", world["dataset"])
+    result = plot_inputs.load_run(run.resolve(), {run.resolve(): [summary]}, "test", world["dataset"])
     assert result["evaluation"] is result["comparison"] and result["evaluation"]["mae_kmh"] == pytest.approx(2.5)
-    assert gp.run_predictions(result, "test")
+    assert plot_data.run_predictions(result, "test")
 
 
 def test_best_checkpoint_ignores_stale_last_checkpoint_predictions(world):
@@ -399,7 +502,7 @@ def test_best_checkpoint_ignores_stale_last_checkpoint_predictions(world):
         row["predicted_kmh"] = float(row["predicted_kmh"]) + 100
         row["error_kmh"] = float(row["error_kmh"]) + 100
     write_csv(run / "predictions_test_last_model.csv", rows)
-    assert gp.run_predictions(gp.load_run(run.resolve(), {}, "test", world["dataset"]), "test")
+    assert plot_data.run_predictions(plot_inputs.load_run(run.resolve(), {}, "test", world["dataset"]), "test")
 
 
 @pytest.mark.parametrize("bad_name", ["evaluation_val.json", "evaluation_testx.json", "other.json", "evaluation_test_.json"])
@@ -407,4 +510,4 @@ def test_comparison_record_rejects_mismatched_evaluation_name(world, bad_name):
     run, summary = last_checkpoint(world)
     summary["evaluation_json"] = str(run / bad_name)
     with pytest.raises(ValueError, match="Invalid evaluation_json name"):
-        gp.load_run(run.resolve(), {run.resolve(): [summary]}, "test", world["dataset"])
+        plot_inputs.load_run(run.resolve(), {run.resolve(): [summary]}, "test", world["dataset"])
