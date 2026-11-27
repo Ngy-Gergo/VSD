@@ -1,15 +1,15 @@
+"""Inspect a generated dataset: pass validity, speed x angle coverage and the expected grid."""
+
 import argparse
 import csv
-import json
 import sys
 from collections import Counter
 from itertools import product
 from pathlib import Path
 
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from src.dataset_tools.dataset_common import (
-    SUPPORTED_EXTENSIONS, inspect_pass, number, project_path, read_manifest, read_metadata,
+from src.common.files import project_path, read_json, save_json
+from src.dataset.dataset_common import (
+    SUPPORTED_EXTENSIONS, inspect_pass, number, read_manifest, read_metadata,
 )
 
 
@@ -24,8 +24,8 @@ def parse_args():
 
 
 def read_expected_grid(path, models_dir="assets/models"):
-    with path.open("r", encoding="utf-8") as json_file:
-        config = json.load(json_file)
+    """Return the expected ``(model, speed, angle)`` combinations."""
+    config = read_json(path)
     if not isinstance(config, dict):
         raise ValueError("Expected-grid config must be a JSON object.")
     axes = []
@@ -48,6 +48,7 @@ def read_expected_grid(path, models_dir="assets/models"):
 
 
 def inspect_dataset(dataset_dir, expected_grid=None, models_dir="assets/models", require_manifest=False):
+    """Inspect ``dataset_dir`` and return the report dict (``valid`` means no critical issue)."""
     issues = []
     warnings = []
     manifest = None
@@ -202,9 +203,7 @@ def main():
         print_report(report)
         if output is not None:
             output.parent.mkdir(parents=True, exist_ok=True)
-            with output.open("w", encoding="utf-8") as json_file:
-                json.dump(report, json_file, indent=2)
-                json_file.write("\n")
+            save_json(output, report)
     except (OSError, ValueError, TypeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

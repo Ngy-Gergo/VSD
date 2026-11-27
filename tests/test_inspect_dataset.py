@@ -8,8 +8,8 @@ import pytest
 
 from conftest import (ROOT, build_dataset, edit_json, make_pass, png_bytes, png_chunk,
                       png_custom, read_csv, write_metadata)
-from src.dataset_tools import dataset_common as dc
-from src.dataset_tools import inspect_dataset as insp
+from src.dataset import dataset_common as dc
+from src.dataset import inspect_dataset as insp
 
 PASS = "a/speed_030_angle_30"
 SPECS = [("a", 30, 30), ("a", 40, 30), ("b", 30, 90)]
