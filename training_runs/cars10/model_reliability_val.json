@@ -1,0 +1,393 @@
+{
+  "split": "val",
+  "sample_fingerprint": "82ceb17028c86c2f41f1ec68f41ee605e0425e3fad030004089e5e31551c9af0",
+  "count": 154,
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "confidence": 0.95,
+    "unit": "pass",
+    "method": "percentile, paired"
+  },
+  "runs": [
+    {
+      "run": "r2plus1d_18_run_001",
+      "run_dir": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001",
+      "model_name": "r2plus1d_18",
+      "frame_selection": "all",
+      "evaluation_json": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001\\evaluation_val.json",
+      "mae_kmh": 7.954779092367593,
+      "mae_ci95": [
+        6.96918819972447,
+        8.99733025934789
+      ],
+      "mean_baseline_mae_kmh": 27.272727272727273,
+      "delta_vs_baseline_kmh": -19.31794818035968,
+      "delta_vs_baseline_ci95": [
+        -22.208877338062635,
+        -16.406367631392044
+      ]
+    },
+    {
+      "run": "flow_cnn_run_001",
+      "run_dir": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001",
+      "model_name": "flow_cnn",
+      "frame_selection": "all",
+      "evaluation_json": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001\\evaluation_val.json",
+      "mae_kmh": 14.381592985871551,
+      "mae_ci95": [
+        12.510793264810141,
+        16.405648466828584
+      ],
+      "mean_baseline_mae_kmh": 27.272727272727273,
+      "delta_vs_baseline_kmh": -12.891134286855722,
+      "delta_vs_baseline_ci95": [
+        -15.588783065994063,
+        -10.12189364742923
+      ]
+    },
+    {
+      "run": "single_frame_last_run_001",
+      "run_dir": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001",
+      "model_name": "single_frame",
+      "frame_selection": "last",
+      "evaluation_json": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\evaluation_val.json",
+      "mae_kmh": 26.623260696212967,
+      "mae_ci95": [
+        24.01707652327302,
+        29.328209585957712
+      ],
+      "mean_baseline_mae_kmh": 27.272727272727273,
+      "delta_vs_baseline_kmh": -0.6494665765143068,
+      "delta_vs_baseline_ci95": [
+        -1.9024147368096693,
+        0.6145921186967312
+      ]
+    },
+    {
+      "run": "resnet18_gru_run_001",
+      "run_dir": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001",
+      "model_name": "resnet18_gru",
+      "frame_selection": "all",
+      "evaluation_json": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001\\evaluation_val.json",
+      "mae_kmh": 26.75532353388799,
+      "mae_ci95": [
+        24.138921458999835,
+        29.461518182382953
+      ],
+      "mean_baseline_mae_kmh": 27.272727272727273,
+      "delta_vs_baseline_kmh": -0.5174037388392847,
+      "delta_vs_baseline_ci95": [
+        -1.8067022608472139,
+        0.8017055585786889
+      ]
+    },
+    {
+      "run": "single_frame_middle_run_001",
+      "run_dir": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001",
+      "model_name": "single_frame",
+      "frame_selection": "middle",
+      "evaluation_json": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001\\evaluation_val.json",
+      "mae_kmh": 27.433764371004973,
+      "mae_ci95": [
+        24.928518187535275,
+        29.990661287927008
+      ],
+      "mean_baseline_mae_kmh": 27.272727272727273,
+      "delta_vs_baseline_kmh": 0.1610370982776992,
+      "delta_vs_baseline_ci95": [
+        -0.17610851882340287,
+        0.47950593774968975
+      ]
+    },
+    {
+      "run": "single_frame_first_run_001",
+      "run_dir": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001",
+      "model_name": "single_frame",
+      "frame_selection": "first",
+      "evaluation_json": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\evaluation_val.json",
+      "mae_kmh": 27.526795424424208,
+      "mae_ci95": [
+        25.045360822801467,
+        30.02805672682725
+      ],
+      "mean_baseline_mae_kmh": 27.272727272727273,
+      "delta_vs_baseline_kmh": 0.2540681516969343,
+      "delta_vs_baseline_ci95": [
+        -0.4967269947002461,
+        1.0093745491721389
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001\\evaluation_val.json",
+      "better_run": "r2plus1d_18_run_001",
+      "worse_run": "flow_cnn_run_001",
+      "delta_mae_kmh": -6.426813893503958,
+      "delta_ci95": [
+        -8.489303702812688,
+        -4.42642101684174
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\evaluation_val.json",
+      "better_run": "r2plus1d_18_run_001",
+      "worse_run": "single_frame_last_run_001",
+      "delta_mae_kmh": -18.668481603845372,
+      "delta_ci95": [
+        -21.56798188098065,
+        -15.741807980970904
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001\\evaluation_val.json",
+      "better_run": "r2plus1d_18_run_001",
+      "worse_run": "resnet18_gru_run_001",
+      "delta_mae_kmh": -18.800544441520394,
+      "delta_ci95": [
+        -21.671333153216864,
+        -15.878030796794148
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001\\evaluation_val.json",
+      "better_run": "r2plus1d_18_run_001",
+      "worse_run": "single_frame_middle_run_001",
+      "delta_mae_kmh": -19.47898527863738,
+      "delta_ci95": [
+        -22.320055921975666,
+        -16.61525411481981
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\evaluation_val.json",
+      "better_run": "r2plus1d_18_run_001",
+      "worse_run": "single_frame_first_run_001",
+      "delta_mae_kmh": -19.572016332056613,
+      "delta_ci95": [
+        -22.420975880808644,
+        -16.714307500170424
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\evaluation_val.json",
+      "better_run": "flow_cnn_run_001",
+      "worse_run": "single_frame_last_run_001",
+      "delta_mae_kmh": -12.241667710341416,
+      "delta_ci95": [
+        -14.795570497388965,
+        -9.701464448656358
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001\\evaluation_val.json",
+      "better_run": "flow_cnn_run_001",
+      "worse_run": "resnet18_gru_run_001",
+      "delta_mae_kmh": -12.373730548016438,
+      "delta_ci95": [
+        -14.966667757405862,
+        -9.77483873243456
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001\\evaluation_val.json",
+      "better_run": "flow_cnn_run_001",
+      "worse_run": "single_frame_middle_run_001",
+      "delta_mae_kmh": -13.052171385133422,
+      "delta_ci95": [
+        -15.761735932238688,
+        -10.306630805870157
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\evaluation_val.json",
+      "better_run": "flow_cnn_run_001",
+      "worse_run": "single_frame_first_run_001",
+      "delta_mae_kmh": -13.145202438552657,
+      "delta_ci95": [
+        -15.906474868972579,
+        -10.32006369256354
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001\\evaluation_val.json",
+      "better_run": "single_frame_last_run_001",
+      "worse_run": "resnet18_gru_run_001",
+      "delta_mae_kmh": -0.13206283767502214,
+      "delta_ci95": [
+        -1.283891461112283,
+        0.9905745952160301
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001\\evaluation_val.json",
+      "better_run": "single_frame_last_run_001",
+      "worse_run": "single_frame_middle_run_001",
+      "delta_mae_kmh": -0.810503674792006,
+      "delta_ci95": [
+        -2.178604653593783,
+        0.584072342166654
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\evaluation_val.json",
+      "better_run": "single_frame_last_run_001",
+      "worse_run": "single_frame_first_run_001",
+      "delta_mae_kmh": -0.9035347282112411,
+      "delta_ci95": [
+        -2.3839544048557006,
+        0.5794213654158963
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001\\evaluation_val.json",
+      "better_run": "resnet18_gru_run_001",
+      "worse_run": "single_frame_middle_run_001",
+      "delta_mae_kmh": -0.6784408371169839,
+      "delta_ci95": [
+        -2.070602933462564,
+        0.731600726734508
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\evaluation_val.json",
+      "better_run": "resnet18_gru_run_001",
+      "worse_run": "single_frame_first_run_001",
+      "delta_mae_kmh": -0.771471890536219,
+      "delta_ci95": [
+        -2.5735906724805973,
+        1.0301637587609218
+      ]
+    },
+    {
+      "better": "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001\\evaluation_val.json",
+      "worse": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\evaluation_val.json",
+      "better_run": "single_frame_middle_run_001",
+      "worse_run": "single_frame_first_run_001",
+      "delta_mae_kmh": -0.09303105341923512,
+      "delta_ci95": [
+        -0.8678794427351532,
+        0.6731460930465116
+      ]
+    }
+  ],
+  "seed_summary": [
+    {
+      "model_name": "r2plus1d_18",
+      "frame_selection": "all",
+      "checkpoint": "best_model.pt",
+      "n": 1,
+      "seeds": [
+        42
+      ],
+      "runs": [
+        "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001"
+      ],
+      "val_mae_mean": 7.954779092367593,
+      "val_mae_std": null,
+      "val_mae_min": 7.954779092367593,
+      "val_mae_max": 7.954779092367593,
+      "best_val_mae_mean": 7.954779290533685
+    },
+    {
+      "model_name": "flow_cnn",
+      "frame_selection": "all",
+      "checkpoint": "best_model.pt",
+      "n": 1,
+      "seeds": [
+        42
+      ],
+      "runs": [
+        "D:\\VSD\\training_runs\\cars10\\flow_cnn_run_001"
+      ],
+      "val_mae_mean": 14.381592985871551,
+      "val_mae_std": null,
+      "val_mae_min": 14.381592985871551,
+      "val_mae_max": 14.381592985871551,
+      "best_val_mae_mean": 14.381592985871551
+    },
+    {
+      "model_name": "single_frame",
+      "frame_selection": "last",
+      "checkpoint": "best_model.pt",
+      "n": 1,
+      "seeds": [
+        42
+      ],
+      "runs": [
+        "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001"
+      ],
+      "val_mae_mean": 26.623260696212967,
+      "val_mae_std": null,
+      "val_mae_min": 26.623260696212967,
+      "val_mae_max": 26.623260696212967,
+      "best_val_mae_mean": 26.623259309050326
+    },
+    {
+      "model_name": "resnet18_gru",
+      "frame_selection": "all",
+      "checkpoint": "best_model.pt",
+      "n": 1,
+      "seeds": [
+        42
+      ],
+      "runs": [
+        "D:\\VSD\\training_runs\\cars10\\resnet18_gru_run_001"
+      ],
+      "val_mae_mean": 26.75532353388799,
+      "val_mae_std": null,
+      "val_mae_min": 26.75532353388799,
+      "val_mae_max": 26.75532353388799,
+      "best_val_mae_mean": 26.75532353388799
+    },
+    {
+      "model_name": "single_frame",
+      "frame_selection": "middle",
+      "checkpoint": "best_model.pt",
+      "n": 1,
+      "seeds": [
+        42
+      ],
+      "runs": [
+        "D:\\VSD\\training_runs\\cars10\\single_frame_middle_run_001"
+      ],
+      "val_mae_mean": 27.433764371004973,
+      "val_mae_std": null,
+      "val_mae_min": 27.433764371004973,
+      "val_mae_max": 27.433764371004973,
+      "best_val_mae_mean": 27.433763776506698
+    },
+    {
+      "model_name": "single_frame",
+      "frame_selection": "first",
+      "checkpoint": "best_model.pt",
+      "n": 1,
+      "seeds": [
+        42
+      ],
+      "runs": [
+        "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001"
+      ],
+      "val_mae_mean": 27.526795424424208,
+      "val_mae_std": null,
+      "val_mae_min": 27.526795424424208,
+      "val_mae_max": 27.526795424424208,
+      "best_val_mae_mean": 27.526796811586852
+    }
+  ]
+}

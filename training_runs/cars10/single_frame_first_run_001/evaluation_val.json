@@ -1,0 +1,110 @@
+{
+  "count": 154,
+  "mae_kmh": 27.526795424424208,
+  "rmse_kmh": 31.701001856557916,
+  "mape_percent": 48.44973486158132,
+  "mape_count": 154,
+  "r2": -0.004953518709488458,
+  "max_error_kmh": 58.734130859375,
+  "mae_per_camera_angle": {
+    "30": 27.399132468483664,
+    "40": 26.9272197376598,
+    "50": 27.329323508522727,
+    "60": 27.73621299050071,
+    "70": 28.228031505237926,
+    "80": 27.4208720814098,
+    "90": 27.64677567915483
+  },
+  "mae_per_speed": {
+    "30": 53.00505501883371,
+    "40": 44.39692905970982,
+    "50": 34.2304447719029,
+    "60": 24.37774658203125,
+    "70": 14.728371756417411,
+    "80": 4.158013480050223,
+    "90": 5.927102225167411,
+    "100": 16.09663827078683,
+    "110": 25.182691301618302,
+    "120": 35.82514081682478,
+    "130": 44.86661638532366
+  },
+  "mae_per_model_name": {
+    "porsche_911_carrera_4": 27.754647391183035,
+    "volkswagen_beetle": 27.29894345766538
+  },
+  "train_mean_speed_kmh": 80.0,
+  "mean_baseline_mae_kmh": 27.272727272727273,
+  "model_name": "single_frame",
+  "checkpoint": "D:\\VSD\\training_runs\\cars10\\single_frame_first_run_001\\best_model.pt",
+  "checkpoint_sha256": "ac8e8161b85182ab754247b6737457e41e2c72ea57b0b31bdb1b8ecbaf8bbe5d",
+  "checkpoint_epoch": 1,
+  "split": "val",
+  "device": "cuda",
+  "amp": true,
+  "preprocessing_spec": {
+    "version": 1,
+    "mode": "rgb",
+    "frame_selection": "first",
+    "frames_per_pass": 5,
+    "fps": 30.0,
+    "image_size": [
+      256,
+      256
+    ],
+    "color_mode": "RGB",
+    "tensor_layout": "TCHW",
+    "rgb": {
+      "normalization": "imagenet",
+      "scale": 255.0,
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ]
+    },
+    "angle": {
+      "scale": 90.0
+    },
+    "target_normalization": {
+      "center": 80.0,
+      "scale": 50.0
+    },
+    "flow": {
+      "algorithm": "farneback",
+      "parameters": {
+        "pyr_scale": 0.5,
+        "levels": 3,
+        "winsize": 15,
+        "iterations": 3,
+        "poly_n": 5,
+        "poly_sigma": 1.2,
+        "flags": 0
+      },
+      "scale": 20.0
+    },
+    "versions": {
+      "torch": "2.11.0+cu128",
+      "torchvision": "0.26.0+cu128",
+      "opencv": "5.0.0"
+    }
+  },
+  "frame_selection": "first",
+  "runtime_versions": {
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "opencv": "5.0.0"
+  },
+  "sample_fingerprint": "82ceb17028c86c2f41f1ec68f41ee605e0425e3fad030004089e5e31551c9af0",
+  "sample_fingerprint_version": 4,
+  "dataset_identity": {
+    "source": "generation_manifest.json",
+    "sha256": "7051b222c53a75fa24bc80a3e6a0e2c77c73d99bf7c8b82c4944f4a11afe1e25"
+  },
+  "dataset_dir": "D:\\VSD\\generated_dataset",
+  "split_csv": "D:\\VSD\\splits\\val.csv"
+}

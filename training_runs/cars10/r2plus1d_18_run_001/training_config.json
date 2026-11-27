@@ -1,0 +1,136 @@
+{
+  "model": "r2plus1d_18",
+  "config": "configs\\training_config.json",
+  "dataset_dir": "D:\\VSD\\generated_dataset",
+  "splits_dir": "D:\\VSD\\splits",
+  "output_root": "training_runs\\cars10",
+  "cache_dir": "D:\\VSD\\generated_dataset\\_flow_cache",
+  "run_name": null,
+  "frame_selection": "all",
+  "epochs": 30,
+  "batch_size": 32,
+  "lr": 0.0001,
+  "weight_decay": 0.0001,
+  "patience": 8,
+  "fps": 30.0,
+  "frames_per_pass": 5,
+  "num_workers": 4,
+  "seed": 42,
+  "device": "cuda",
+  "loss": "smooth_l1",
+  "no_pretrained": false,
+  "amp": true,
+  "output_dir": "D:\\VSD\\training_runs\\cars10\\r2plus1d_18_run_001",
+  "pretrained": true,
+  "target_normalization": {
+    "center": 80.0,
+    "scale": 50.0
+  },
+  "preprocessing_spec": {
+    "version": 1,
+    "mode": "rgb",
+    "frame_selection": "all",
+    "frames_per_pass": 5,
+    "fps": 30.0,
+    "image_size": [
+      256,
+      256
+    ],
+    "color_mode": "RGB",
+    "tensor_layout": "TCHW",
+    "rgb": {
+      "normalization": "kinetics",
+      "scale": 255.0,
+      "mean": [
+        0.43216,
+        0.394666,
+        0.37645
+      ],
+      "std": [
+        0.22803,
+        0.22145,
+        0.216989
+      ]
+    },
+    "angle": {
+      "scale": 90.0
+    },
+    "target_normalization": {
+      "center": 80.0,
+      "scale": 50.0
+    },
+    "flow": {
+      "algorithm": "farneback",
+      "parameters": {
+        "pyr_scale": 0.5,
+        "levels": 3,
+        "winsize": 15,
+        "iterations": 3,
+        "poly_n": 5,
+        "poly_sigma": 1.2,
+        "flags": 0
+      },
+      "scale": 20.0
+    },
+    "versions": {
+      "torch": "2.11.0+cu128",
+      "torchvision": "0.26.0+cu128",
+      "opencv": "5.0.0"
+    }
+  },
+  "train_mean_speed_kmh": 80.0,
+  "split_membership": {
+    "train": {
+      "model_names": [
+        "audi_a7",
+        "bmw_e30",
+        "ferrari_f40",
+        "mercedes_benz_eqs",
+        "tesla_cybertruck",
+        "volkswagen_kombi_1973"
+      ],
+      "model_dirs": [
+        "d:\\vsd\\generated_dataset\\audi_a7",
+        "d:\\vsd\\generated_dataset\\bmw_e30",
+        "d:\\vsd\\generated_dataset\\ferrari_f40",
+        "d:\\vsd\\generated_dataset\\mercedes_benz_eqs",
+        "d:\\vsd\\generated_dataset\\tesla_cybertruck",
+        "d:\\vsd\\generated_dataset\\volkswagen_kombi_1973"
+      ],
+      "pass_list_sha256": "3601f4322e3885f0a5a8c4ecbdd570ff5d7eb77fd28efa3509f43d6f622d0696"
+    },
+    "val": {
+      "model_names": [
+        "porsche_911_carrera_4",
+        "volkswagen_beetle"
+      ],
+      "model_dirs": [
+        "d:\\vsd\\generated_dataset\\porsche_911_carrera_4",
+        "d:\\vsd\\generated_dataset\\volkswagen_beetle"
+      ],
+      "pass_list_sha256": "56f8f15628350e842e5574f589a83fb392ba98393e113078313058b00a4c2b28"
+    },
+    "test": {
+      "model_names": [
+        "toyota_land_cruiser_200",
+        "volvo_s90"
+      ],
+      "model_dirs": [
+        "d:\\vsd\\generated_dataset\\toyota_land_cruiser_200",
+        "d:\\vsd\\generated_dataset\\volvo_s90"
+      ],
+      "pass_list_sha256": "465fac5c1c483b3656466a4b229d9cf8f3b2192fb1b47894a3521f54f17958b6"
+    }
+  },
+  "dataset_identity": {
+    "source": "generation_manifest.json",
+    "sha256": "982ad6d21608b6f534a76633721c2deb9f0d235de96614619c342d08c98098f7"
+  },
+  "sample_fingerprint_version": 4,
+  "train_sample_fingerprint": "58290d20f3e8adf822d5bf08d2049f59a898f7164dd54ad6e1d207a7d4487caf",
+  "dataset_options": {
+    "mode": "rgb",
+    "normalization": "kinetics",
+    "frame_selection": "all"
+  }
+}

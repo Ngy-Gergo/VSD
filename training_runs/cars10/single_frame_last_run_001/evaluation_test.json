@@ -1,0 +1,110 @@
+{
+  "count": 154,
+  "mae_kmh": 27.3513166254217,
+  "rmse_kmh": 31.486402797735238,
+  "mape_percent": 46.6897511700588,
+  "mape_count": 154,
+  "r2": 0.008606438858770549,
+  "max_error_kmh": 59.942626953125,
+  "mae_per_camera_angle": {
+    "30": 28.703176325017754,
+    "40": 26.20373604514382,
+    "50": 27.939179853959516,
+    "60": 27.425179914994672,
+    "70": 26.96773182262074,
+    "80": 26.577329462224785,
+    "90": 27.64288295399059
+  },
+  "mae_per_speed": {
+    "30": 49.69892338344029,
+    "40": 40.3901378086635,
+    "50": 30.701086861746653,
+    "60": 24.331697736467635,
+    "70": 13.03579602922712,
+    "80": 5.2703993661063055,
+    "90": 10.431033543178014,
+    "100": 17.722091674804688,
+    "110": 28.947157178606307,
+    "120": 36.7926025390625,
+    "130": 43.54355675833566
+  },
+  "mae_per_model_name": {
+    "toyota_land_cruiser_200": 27.090754422274504,
+    "volvo_s90": 27.61187882856889
+  },
+  "train_mean_speed_kmh": 80.0,
+  "mean_baseline_mae_kmh": 27.272727272727273,
+  "model_name": "single_frame",
+  "checkpoint": "D:\\VSD\\training_runs\\cars10\\single_frame_last_run_001\\best_model.pt",
+  "checkpoint_sha256": "072e7af6e305532219ed90007419ebc2f8319336ea2e226ec44e6350a6acaf6c",
+  "checkpoint_epoch": 4,
+  "split": "test",
+  "device": "cuda",
+  "amp": true,
+  "preprocessing_spec": {
+    "version": 1,
+    "mode": "rgb",
+    "frame_selection": "last",
+    "frames_per_pass": 5,
+    "fps": 30.0,
+    "image_size": [
+      256,
+      256
+    ],
+    "color_mode": "RGB",
+    "tensor_layout": "TCHW",
+    "rgb": {
+      "normalization": "imagenet",
+      "scale": 255.0,
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ]
+    },
+    "angle": {
+      "scale": 90.0
+    },
+    "target_normalization": {
+      "center": 80.0,
+      "scale": 50.0
+    },
+    "flow": {
+      "algorithm": "farneback",
+      "parameters": {
+        "pyr_scale": 0.5,
+        "levels": 3,
+        "winsize": 15,
+        "iterations": 3,
+        "poly_n": 5,
+        "poly_sigma": 1.2,
+        "flags": 0
+      },
+      "scale": 20.0
+    },
+    "versions": {
+      "torch": "2.11.0+cu128",
+      "torchvision": "0.26.0+cu128",
+      "opencv": "5.0.0"
+    }
+  },
+  "frame_selection": "last",
+  "runtime_versions": {
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "opencv": "5.0.0"
+  },
+  "sample_fingerprint": "fb60faf92a4c0ca3d3f8c6be7c612bdd48adfb82eec24e6a1d80749f8e5f5c64",
+  "sample_fingerprint_version": 4,
+  "dataset_identity": {
+    "source": "generation_manifest.json",
+    "sha256": "2f71e7ce2df029d0402ea1b8a3f6d078f3916069daf4b297a58e110d5062ad24"
+  },
+  "dataset_dir": "D:\\VSD\\generated_dataset",
+  "split_csv": "D:\\VSD\\splits\\test.csv"
+}
