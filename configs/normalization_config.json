@@ -1,7 +1,7 @@
 {
   "car_length_m": 4.5,
   "yaw_overrides_deg": {},
-  "z_offset_m": {},
+  "z_offset_m": {"audi_r8_v10_plus_2016": 0.0581},
   "cleanup": {
     "planar_height_m": 0.02,
     "planar_area_m2": 0.5,

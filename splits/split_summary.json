@@ -1,0 +1,111 @@
+{
+  "skipped_fully_visible_false": 0,
+  "unused_models": [
+    "audi_r8_v10_plus_2016",
+    "bmw_7_alpine",
+    "bmw_m4_competition",
+    "bugatti_chiron",
+    "ford_bronco_raptor",
+    "lamborgini_gallardo",
+    "lancia_delta_integrale_evo",
+    "mclaren_720s",
+    "mercedes_benz_180_ev2",
+    "rolls_royce_ghost_2021"
+  ],
+  "splits": {
+    "train": {
+      "passes": 462,
+      "frames": 2310,
+      "per_model": {
+        "audi_a7": 77,
+        "bmw_e30": 77,
+        "ferrari_f40": 77,
+        "mercedes_benz_eqs": 77,
+        "tesla_cybertruck": 77,
+        "volkswagen_kombi_1973": 77
+      },
+      "per_speed": {
+        "30": 42,
+        "40": 42,
+        "50": 42,
+        "60": 42,
+        "70": 42,
+        "80": 42,
+        "90": 42,
+        "100": 42,
+        "110": 42,
+        "120": 42,
+        "130": 42
+      },
+      "per_angle": {
+        "30": 66,
+        "40": 66,
+        "50": 66,
+        "60": 66,
+        "70": 66,
+        "80": 66,
+        "90": 66
+      }
+    },
+    "val": {
+      "passes": 154,
+      "frames": 770,
+      "per_model": {
+        "porsche_911_carrera_4": 77,
+        "volkswagen_beetle": 77
+      },
+      "per_speed": {
+        "30": 14,
+        "40": 14,
+        "50": 14,
+        "60": 14,
+        "70": 14,
+        "80": 14,
+        "90": 14,
+        "100": 14,
+        "110": 14,
+        "120": 14,
+        "130": 14
+      },
+      "per_angle": {
+        "30": 22,
+        "40": 22,
+        "50": 22,
+        "60": 22,
+        "70": 22,
+        "80": 22,
+        "90": 22
+      }
+    },
+    "test": {
+      "passes": 154,
+      "frames": 770,
+      "per_model": {
+        "toyota_land_cruiser_200": 77,
+        "volvo_s90": 77
+      },
+      "per_speed": {
+        "30": 14,
+        "40": 14,
+        "50": 14,
+        "60": 14,
+        "70": 14,
+        "80": 14,
+        "90": 14,
+        "100": 14,
+        "110": 14,
+        "120": 14,
+        "130": 14
+      },
+      "per_angle": {
+        "30": 22,
+        "40": 22,
+        "50": 22,
+        "60": 22,
+        "70": 22,
+        "80": 22,
+        "90": 22
+      }
+    }
+  }
+}

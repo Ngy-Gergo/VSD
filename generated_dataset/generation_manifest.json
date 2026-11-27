@@ -1,0 +1,928 @@
+{
+  "generator": "VSD-generate_dataset",
+  "generator_version": 6,
+  "invariant_config": {
+    "road_width_m": 7.0,
+    "dash_length_m": 3.0,
+    "dash_gap_m": 6.0,
+    "lane_offset_m": 1.75,
+    "image_size": 256,
+    "render_samples": 16,
+    "fps": 30,
+    "frames_per_pass": 5,
+    "camera_height_m": 5.0,
+    "camera_lens_mm": null,
+    "lens_fit_speed_kmh": 130.0,
+    "seed": 42,
+    "phase_envelope_m": 10.0,
+    "fit_box_m": {
+      "length": 4.5,
+      "width": 2.0,
+      "height": 2.2
+    },
+    "fit_margin": 1.1,
+    "road_length_m": 2000.0
+  },
+  "models": {
+    "audi_a7": {
+      "file": "audi_a7.glb",
+      "sha256": "72124ffc8b8add0c3cf85475fa0c6ed495eea2117b3e00725f5dbe81f49184a9",
+      "normalization": {
+        "output_sha256": "72124ffc8b8add0c3cf85475fa0c6ed495eea2117b3e00725f5dbe81f49184a9",
+        "source_sha256": "c9cf88138ac88d9aa11723f9dd77446f95d5a3a6bfe69d9eb07b7509b02f069a",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "audi_a7": 0
+          },
+          "z_offset_m": {
+            "audi_a7": 0
+          }
+        }
+      }
+    },
+    "bmw_e30": {
+      "file": "bmw_e30.glb",
+      "sha256": "829128625fa376831b23a4cc1674255fd563bdd0635f7450dd4cda17891b4c2c",
+      "normalization": {
+        "output_sha256": "829128625fa376831b23a4cc1674255fd563bdd0635f7450dd4cda17891b4c2c",
+        "source_sha256": "284c1854eeba1892be08f3133a266a44839fead1516c63a2dfbd423f51143465",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "bmw_e30": 0
+          },
+          "z_offset_m": {
+            "bmw_e30": 0
+          }
+        }
+      }
+    },
+    "ferrari_f40": {
+      "file": "ferrari_f40.glb",
+      "sha256": "aae2342be767b964912b8a306d40904004704fe6d87eb424c0c3f31184728c71",
+      "normalization": {
+        "output_sha256": "aae2342be767b964912b8a306d40904004704fe6d87eb424c0c3f31184728c71",
+        "source_sha256": "4128a040d2e6c2031dda4f30035098fbc340fe8b5be58e3c84c11d48f314dd55",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "ferrari_f40": 0
+          },
+          "z_offset_m": {
+            "ferrari_f40": 0
+          }
+        }
+      }
+    },
+    "mercedes_benz_eqs": {
+      "file": "mercedes_benz_eqs.glb",
+      "sha256": "5e13a44a05624792f0f6d1b33c7b3ff35b1ba15beb868f31b0e6250396b70019",
+      "normalization": {
+        "output_sha256": "5e13a44a05624792f0f6d1b33c7b3ff35b1ba15beb868f31b0e6250396b70019",
+        "source_sha256": "b90c63b480abf57bbce0d0b59c343f7ffabdafee354f3300c6fee2cf9a04b51b",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "mercedes_benz_eqs": 0
+          },
+          "z_offset_m": {
+            "mercedes_benz_eqs": 0
+          }
+        }
+      }
+    },
+    "porsche_911_carrera_4": {
+      "file": "porsche_911_carrera_4.glb",
+      "sha256": "2662fdec7768ce3ec99177b949b28faabdbc47c2acca28c0c23d4b5599592e12",
+      "normalization": {
+        "output_sha256": "2662fdec7768ce3ec99177b949b28faabdbc47c2acca28c0c23d4b5599592e12",
+        "source_sha256": "b4a7074663a772e9a3b8dd75a6348350e313521d8ca7c90bf93be35b59587878",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "porsche_911_carrera_4": 0
+          },
+          "z_offset_m": {
+            "porsche_911_carrera_4": 0
+          }
+        }
+      }
+    },
+    "tesla_cybertruck": {
+      "file": "tesla_cybertruck.glb",
+      "sha256": "f8b751e1a5fb3d7490425dea4bbbfda4a81283f39cebf7826c62fb6bc02dc181",
+      "normalization": {
+        "output_sha256": "f8b751e1a5fb3d7490425dea4bbbfda4a81283f39cebf7826c62fb6bc02dc181",
+        "source_sha256": "d2b9c0b27cfbde7d0b8f62650bbb24f265078ec099f1e6ba658df65b22027a3b",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "tesla_cybertruck": 0
+          },
+          "z_offset_m": {
+            "tesla_cybertruck": 0
+          }
+        }
+      }
+    },
+    "toyota_land_cruiser_200": {
+      "file": "toyota_land_cruiser_200.glb",
+      "sha256": "49cf0ac7b965e7ff8ac1aaa052ff5ca3cfcf11c4dc453d1a3520acf3b5a10218",
+      "normalization": {
+        "output_sha256": "49cf0ac7b965e7ff8ac1aaa052ff5ca3cfcf11c4dc453d1a3520acf3b5a10218",
+        "source_sha256": "b1cbb0566eeb85897e377089baf96ff38c32dd461cb3e555c6fdf7349b667347",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "toyota_land_cruiser_200": 0
+          },
+          "z_offset_m": {
+            "toyota_land_cruiser_200": 0
+          }
+        }
+      }
+    },
+    "volkswagen_beetle": {
+      "file": "volkswagen_beetle.glb",
+      "sha256": "777077a2d1b68114e28bcff51e9a28dea8c5c70f8096a3255b46722f7db4ded8",
+      "normalization": {
+        "output_sha256": "777077a2d1b68114e28bcff51e9a28dea8c5c70f8096a3255b46722f7db4ded8",
+        "source_sha256": "3c0527cfe74ef081b40f8c2fcec2e3c25ca72fd30ac55bd15801c5d2847704ed",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "volkswagen_beetle": 0
+          },
+          "z_offset_m": {
+            "volkswagen_beetle": 0
+          }
+        }
+      }
+    },
+    "volkswagen_kombi_1973": {
+      "file": "volkswagen_kombi_1973.glb",
+      "sha256": "6547fd24b606c17846fd4d11f3dc9c01baadada9c79e9b5b451ffab25485fdaf",
+      "normalization": {
+        "output_sha256": "6547fd24b606c17846fd4d11f3dc9c01baadada9c79e9b5b451ffab25485fdaf",
+        "source_sha256": "1926395de20c32e5cbd7831655f803fa366a0f7554e77f5b60a9ea783bd2c6e4",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "volkswagen_kombi_1973": 0
+          },
+          "z_offset_m": {
+            "volkswagen_kombi_1973": 0
+          }
+        }
+      }
+    },
+    "volvo_s90": {
+      "file": "volvo_s90.glb",
+      "sha256": "acb1d0e89b3b371e3d8025907e8283c3abfc5e88c8f7a56ad391d2c94cf1b613",
+      "normalization": {
+        "output_sha256": "acb1d0e89b3b371e3d8025907e8283c3abfc5e88c8f7a56ad391d2c94cf1b613",
+        "source_sha256": "68654ed67379096a198e185838ac80a7aa67e68bc34a8dcf9eec349565bdedf3",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "volvo_s90": 0
+          },
+          "z_offset_m": {
+            "volvo_s90": 0
+          }
+        }
+      }
+    },
+    "audi_r8_v10_plus_2016": {
+      "file": "audi_r8_v10_plus_2016.glb",
+      "sha256": "4897073dfc3b25eec69ead914b53b6f5bd45e7660440468f5c1fc3ff5d06c9e0",
+      "normalization": {
+        "output_sha256": "4897073dfc3b25eec69ead914b53b6f5bd45e7660440468f5c1fc3ff5d06c9e0",
+        "source_sha256": "1afaebfba6f8ba9f619dd5e255721ab330cdd5af1e3b4d933da321ebb610d1ed",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "audi_r8_v10_plus_2016": 0
+          },
+          "z_offset_m": {
+            "audi_r8_v10_plus_2016": 0.0581
+          }
+        }
+      }
+    },
+    "bmw_7_alpine": {
+      "file": "bmw_7_alpine.glb",
+      "sha256": "97f5e5e0570167ed13a4b2c30b27d45836aa186547da09e7f23a0597f4337a93",
+      "normalization": {
+        "output_sha256": "97f5e5e0570167ed13a4b2c30b27d45836aa186547da09e7f23a0597f4337a93",
+        "source_sha256": "7a3c7c621ac34088a68dd4a142d3e908f1233cad886ef957aa5ee6ceb5ea9f2b",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "bmw_7_alpine": 0
+          },
+          "z_offset_m": {
+            "bmw_7_alpine": 0
+          }
+        }
+      }
+    },
+    "bmw_m4_competition": {
+      "file": "bmw_m4_competition.glb",
+      "sha256": "09368e15ddce73f9a5b92f210c29228a6eb5cdc387d325bbdfca9a97e59a6365",
+      "normalization": {
+        "output_sha256": "09368e15ddce73f9a5b92f210c29228a6eb5cdc387d325bbdfca9a97e59a6365",
+        "source_sha256": "7eef7bf74845850a14cf4511bef08b643e861b2cb451c2789ecfbb68919f750e",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "bmw_m4_competition": 0
+          },
+          "z_offset_m": {
+            "bmw_m4_competition": 0
+          }
+        }
+      }
+    },
+    "bugatti_chiron": {
+      "file": "bugatti_chiron.glb",
+      "sha256": "c80450a89a47ac043c4f66e4cc46c9e937e649530589ce3f188623eb0e2f298d",
+      "normalization": {
+        "output_sha256": "c80450a89a47ac043c4f66e4cc46c9e937e649530589ce3f188623eb0e2f298d",
+        "source_sha256": "1eedfefac107c714834a8f021a6f22fe5248a01d7bae2c4c13c38923d7d6d926",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "bugatti_chiron": 0
+          },
+          "z_offset_m": {
+            "bugatti_chiron": 0
+          }
+        }
+      }
+    },
+    "ford_bronco_raptor": {
+      "file": "ford_bronco_raptor.glb",
+      "sha256": "d3f9ee04cbde5a13f0ebecdb8030f808fc600cea7af9658acc6e7f236f3ed692",
+      "normalization": {
+        "output_sha256": "d3f9ee04cbde5a13f0ebecdb8030f808fc600cea7af9658acc6e7f236f3ed692",
+        "source_sha256": "d4994bfd36feac17ea26d7b85146225224dd3c3a03a9d38e55e93b8585b57cc9",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "ford_bronco_raptor": 0
+          },
+          "z_offset_m": {
+            "ford_bronco_raptor": 0
+          }
+        }
+      }
+    },
+    "lamborgini_gallardo": {
+      "file": "lamborgini_gallardo.glb",
+      "sha256": "5ef76f1bf4958a5b0dfe681ca0b818ce61afa592bedabfc00548666a6d840cb1",
+      "normalization": {
+        "output_sha256": "5ef76f1bf4958a5b0dfe681ca0b818ce61afa592bedabfc00548666a6d840cb1",
+        "source_sha256": "e77cede613b2e459dfa8b9e6e17b58fdc1dc6bd4c4ed9636b07994bd183860cb",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "lamborgini_gallardo": 0
+          },
+          "z_offset_m": {
+            "lamborgini_gallardo": 0
+          }
+        }
+      }
+    },
+    "lancia_delta_integrale_evo": {
+      "file": "lancia_delta_integrale_evo.glb",
+      "sha256": "2c068dbb2ace28b2333849682ca205c8e9297db30b9ad1ed93e526f213a13bb9",
+      "normalization": {
+        "output_sha256": "2c068dbb2ace28b2333849682ca205c8e9297db30b9ad1ed93e526f213a13bb9",
+        "source_sha256": "1eae097b6ac56fc634258e31605efa9806df3a88300d3f84eea16b51596e8595",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "lancia_delta_integrale_evo": 0
+          },
+          "z_offset_m": {
+            "lancia_delta_integrale_evo": 0
+          }
+        }
+      }
+    },
+    "mclaren_720s": {
+      "file": "mclaren_720s.glb",
+      "sha256": "10e8b0d259d27a4a9a74d1a8bd9645ed9b635f4249dc657eef07a8a773945d10",
+      "normalization": {
+        "output_sha256": "10e8b0d259d27a4a9a74d1a8bd9645ed9b635f4249dc657eef07a8a773945d10",
+        "source_sha256": "022e28f66fdff77234fa579d84d048cc166bfd4778e458d05996c7b691ac63ef",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "mclaren_720s": 0
+          },
+          "z_offset_m": {
+            "mclaren_720s": 0
+          }
+        }
+      }
+    },
+    "mercedes_benz_180_ev2": {
+      "file": "mercedes_benz_180_ev2.glb",
+      "sha256": "7c4735a914618b8540fc0ccfa337597f2ef2f0df94748f3a688008a0cb52ac1e",
+      "normalization": {
+        "output_sha256": "7c4735a914618b8540fc0ccfa337597f2ef2f0df94748f3a688008a0cb52ac1e",
+        "source_sha256": "39f50a7bcbc8d33cd64b120d96a9f0b58394084651ceb8f21725fdc74b6c2bbd",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "mercedes_benz_180_ev2": 0
+          },
+          "z_offset_m": {
+            "mercedes_benz_180_ev2": 0
+          }
+        }
+      }
+    },
+    "rolls_royce_ghost_2021": {
+      "file": "rolls_royce_ghost_2021.glb",
+      "sha256": "d336edd414cba8b05c19346d156c3ff8876dc95a7c992862e98a965181b9b15c",
+      "normalization": {
+        "output_sha256": "d336edd414cba8b05c19346d156c3ff8876dc95a7c992862e98a965181b9b15c",
+        "source_sha256": "a8ccdd2f101cc9e3a0d1eec86678bcb6e9b8a52b9940ea3318ab1bd5c8e8f0bd",
+        "normalizer_version": 1,
+        "normalization_config": {
+          "car_length_m": 4.5,
+          "cleanup": {
+            "planar_height_m": 0.02,
+            "planar_area_m2": 0.5,
+            "tiny_extent_m": 0.05,
+            "ground_margin_m": 0.05,
+            "detached_margin_m": 0.05
+          },
+          "yaw_overrides_deg": {
+            "rolls_royce_ghost_2021": 0
+          },
+          "z_offset_m": {
+            "rolls_royce_ghost_2021": 0
+          }
+        }
+      }
+    }
+  },
+  "passage_phase": {
+    "envelope_m": 10.0,
+    "first_frame_distribution": "uniform",
+    "middle_frame_distribution": "uniform",
+    "middle_frame_position_speed_independent": true,
+    "by_angle_deg": {
+      "30": {
+        "envelope_y_m": [
+          -22.716180116407827,
+          -7.901365301593016
+        ],
+        "middle_frame_support_y_m": [
+          -20.30877270900042,
+          -10.308772709000422
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -20.864328264555976,
+            -10.864328264555978
+          ],
+          "40": [
+            -21.04951344974116,
+            -11.049513449741163
+          ],
+          "50": [
+            -21.234698634926346,
+            -11.234698634926348
+          ],
+          "60": [
+            -21.41988382011153,
+            -11.419883820111533
+          ],
+          "70": [
+            -21.605069005296716,
+            -11.605069005296718
+          ],
+          "80": [
+            -21.7902541904819,
+            -11.790254190481903
+          ],
+          "90": [
+            -21.975439375667086,
+            -11.975439375667088
+          ],
+          "100": [
+            -22.16062456085227,
+            -12.160624560852273
+          ],
+          "110": [
+            -22.345809746037457,
+            -12.345809746037459
+          ],
+          "120": [
+            -22.53099493122264,
+            -12.530994931222644
+          ],
+          "130": [
+            -22.716180116407827,
+            -12.716180116407829
+          ]
+        }
+      },
+      "40": {
+        "envelope_y_m": [
+          -20.262274081134848,
+          -5.4474592663200365
+        ],
+        "middle_frame_support_y_m": [
+          -17.85486667372744,
+          -7.854866673727443
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -18.410422229282997,
+            -8.410422229282998
+          ],
+          "40": [
+            -18.59560741446818,
+            -8.595607414468184
+          ],
+          "50": [
+            -18.780792599653367,
+            -8.780792599653369
+          ],
+          "60": [
+            -18.96597778483855,
+            -8.965977784838554
+          ],
+          "70": [
+            -19.151162970023737,
+            -9.151162970023739
+          ],
+          "80": [
+            -19.33634815520892,
+            -9.336348155208924
+          ],
+          "90": [
+            -19.521533340394107,
+            -9.52153334039411
+          ],
+          "100": [
+            -19.70671852557929,
+            -9.706718525579294
+          ],
+          "110": [
+            -19.891903710764478,
+            -9.89190371076448
+          ],
+          "120": [
+            -20.07708889594966,
+            -10.077088895949665
+          ],
+          "130": [
+            -20.262274081134848,
+            -10.26227408113485
+          ]
+        }
+      },
+      "50": {
+        "envelope_y_m": [
+          -18.431323305949775,
+          -3.61650849113496
+        ],
+        "middle_frame_support_y_m": [
+          -16.023915898542366,
+          -6.023915898542366
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -16.579471454097924,
+            -6.579471454097922
+          ],
+          "40": [
+            -16.764656639283107,
+            -6.764656639283107
+          ],
+          "50": [
+            -16.949841824468294,
+            -6.949841824468292
+          ],
+          "60": [
+            -17.135027009653477,
+            -7.135027009653477
+          ],
+          "70": [
+            -17.320212194838664,
+            -7.320212194838662
+          ],
+          "80": [
+            -17.505397380023847,
+            -7.505397380023847
+          ],
+          "90": [
+            -17.690582565209034,
+            -7.690582565209033
+          ],
+          "100": [
+            -17.875767750394218,
+            -7.8757677503942185
+          ],
+          "110": [
+            -18.060952935579405,
+            -8.060952935579403
+          ],
+          "120": [
+            -18.246138120764588,
+            -8.246138120764588
+          ],
+          "130": [
+            -18.431323305949775,
+            -8.431323305949773
+          ]
+        }
+      },
+      "60": {
+        "envelope_y_m": [
+          -16.58314868687725,
+          -1.7683338720624402
+        ],
+        "middle_frame_support_y_m": [
+          -14.175741279469845,
+          -4.175741279469847
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -14.7312968350254,
+            -4.731296835025402
+          ],
+          "40": [
+            -14.916482020210585,
+            -4.916482020210587
+          ],
+          "50": [
+            -15.10166720539577,
+            -5.101667205395772
+          ],
+          "60": [
+            -15.286852390580956,
+            -5.2868523905809575
+          ],
+          "70": [
+            -15.47203757576614,
+            -5.472037575766143
+          ],
+          "80": [
+            -15.657222760951326,
+            -5.657222760951328
+          ],
+          "90": [
+            -15.842407946136511,
+            -5.842407946136514
+          ],
+          "100": [
+            -16.027593131321698,
+            -6.027593131321699
+          ],
+          "110": [
+            -16.21277831650688,
+            -6.212778316506883
+          ],
+          "120": [
+            -16.397963501692068,
+            -6.397963501692069
+          ],
+          "130": [
+            -16.58314868687725,
+            -6.583148686877253
+          ]
+        }
+      },
+      "70": {
+        "envelope_y_m": [
+          -14.66485843638874,
+          0.14995637842607223
+        ],
+        "middle_frame_support_y_m": [
+          -12.257451028981334,
+          -2.2574510289813348
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -12.81300658453689,
+            -2.8130065845368906
+          ],
+          "40": [
+            -12.998191769722075,
+            -2.9981917697220757
+          ],
+          "50": [
+            -13.18337695490726,
+            -3.183376954907261
+          ],
+          "60": [
+            -13.368562140092445,
+            -3.368562140092446
+          ],
+          "70": [
+            -13.55374732527763,
+            -3.553747325277631
+          ],
+          "80": [
+            -13.738932510462815,
+            -3.738932510462816
+          ],
+          "90": [
+            -13.924117695648,
+            -3.9241176956480013
+          ],
+          "100": [
+            -14.109302880833186,
+            -4.109302880833186
+          ],
+          "110": [
+            -14.29448806601837,
+            -4.2944880660183715
+          ],
+          "120": [
+            -14.479673251203558,
+            -4.4796732512035575
+          ],
+          "130": [
+            -14.66485843638874,
+            -4.664858436388742
+          ]
+        }
+      },
+      "80": {
+        "envelope_y_m": [
+          -12.37491274955158,
+          2.439902065263233
+        ],
+        "middle_frame_support_y_m": [
+          -9.967505342144173,
+          0.03249465785582606
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -10.523060897699729,
+            -0.5230608976997295
+          ],
+          "40": [
+            -10.708246082884914,
+            -0.7082460828849146
+          ],
+          "50": [
+            -10.893431268070099,
+            -0.8934312680700999
+          ],
+          "60": [
+            -11.078616453255284,
+            -1.078616453255285
+          ],
+          "70": [
+            -11.26380163844047,
+            -1.2638016384404702
+          ],
+          "80": [
+            -11.448986823625654,
+            -1.4489868236256553
+          ],
+          "90": [
+            -11.63417200881084,
+            -1.6341720088108407
+          ],
+          "100": [
+            -11.819357193996025,
+            -1.8193571939960258
+          ],
+          "110": [
+            -12.00454237918121,
+            -2.0045423791812107
+          ],
+          "120": [
+            -12.189727564366397,
+            -2.1897275643663963
+          ],
+          "130": [
+            -12.37491274955158,
+            -2.374912749551581
+          ]
+        }
+      },
+      "90": {
+        "envelope_y_m": [
+          -7.4074074074074066,
+          7.4074074074074066
+        ],
+        "middle_frame_support_y_m": [
+          -5.0,
+          5.0
+        ],
+        "first_frame_support_y_m": {
+          "30": [
+            -5.555555555555555,
+            4.444444444444445
+          ],
+          "40": [
+            -5.7407407407407405,
+            4.2592592592592595
+          ],
+          "50": [
+            -5.925925925925926,
+            4.074074074074074
+          ],
+          "60": [
+            -6.111111111111111,
+            3.888888888888889
+          ],
+          "70": [
+            -6.296296296296296,
+            3.7037037037037037
+          ],
+          "80": [
+            -6.481481481481481,
+            3.5185185185185186
+          ],
+          "90": [
+            -6.666666666666667,
+            3.333333333333333
+          ],
+          "100": [
+            -6.851851851851852,
+            3.148148148148148
+          ],
+          "110": [
+            -7.037037037037036,
+            2.9629629629629632
+          ],
+          "120": [
+            -7.222222222222222,
+            2.7777777777777777
+          ],
+          "130": [
+            -7.4074074074074066,
+            2.592592592592593
+          ]
+        }
+      }
+    }
+  }
+}

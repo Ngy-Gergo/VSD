@@ -8,5 +8,17 @@
     "volkswagen_kombi_1973"
   ],
   "val": ["volkswagen_beetle", "porsche_911_carrera_4"],
-  "test": ["volvo_s90", "toyota_land_cruiser_200"]
+  "test": ["volvo_s90", "toyota_land_cruiser_200"],
+  "unused": [
+    "audi_r8_v10_plus_2016",
+    "bmw_7_alpine",
+    "bmw_m4_competition",
+    "bugatti_chiron",
+    "ford_bronco_raptor",
+    "lamborgini_gallardo",
+    "lancia_delta_integrale_evo",
+    "mclaren_720s",
+    "mercedes_benz_180_ev2",
+    "rolls_royce_ghost_2021"
+  ]
 }
